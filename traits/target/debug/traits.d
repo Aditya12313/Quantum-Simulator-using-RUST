@@ -1,0 +1,1 @@
+C:\Users\Aditya\ Deshmukh\.vscode\hello_rust\traits\target\debug\traits.exe: C:\Users\Aditya\ Deshmukh\.vscode\hello_rust\traits\src\aggregator.rs C:\Users\Aditya\ Deshmukh\.vscode\hello_rust\traits\src\main.rs

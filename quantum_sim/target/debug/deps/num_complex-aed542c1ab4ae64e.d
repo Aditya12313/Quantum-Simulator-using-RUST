@@ -1,0 +1,10 @@
+C:\Users\Aditya Deshmukh\.vscode\hello_rust\quantum_sim\target\debug\deps\num_complex-aed542c1ab4ae64e.d: C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\lib.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\cast.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\pow.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\complex_float.rs
+
+C:\Users\Aditya Deshmukh\.vscode\hello_rust\quantum_sim\target\debug\deps\libnum_complex-aed542c1ab4ae64e.rlib: C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\lib.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\cast.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\pow.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\complex_float.rs
+
+C:\Users\Aditya Deshmukh\.vscode\hello_rust\quantum_sim\target\debug\deps\libnum_complex-aed542c1ab4ae64e.rmeta: C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\lib.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\cast.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\pow.rs C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\complex_float.rs
+
+C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\lib.rs:
+C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\cast.rs:
+C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\pow.rs:
+C:\Users\Aditya\ Deshmukh\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\num-complex-0.4.6\src\complex_float.rs:

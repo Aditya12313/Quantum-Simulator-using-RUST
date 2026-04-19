@@ -1,0 +1,32 @@
+use crate::state_vector::statevector::StateVector;
+use num_complex::Complex;
+
+pub fn Rzgate(sv: &mut StateVector, target: usize, theta: f64) {
+    let n = sv.n;
+    let size = 1 << n;
+
+    let mut result = vec![Complex::new(0.0, 0.0); size];
+    let cos = (theta / 2.0).cos();
+    let sin = (theta / 2.0).sin();
+
+    for i in 0..size {
+        let amp = sv.amplitude[i];
+
+        if amp == Complex::new(0.0, 0.0) {
+            continue;
+        }
+
+        let bit = (i >> target) & 1;
+        let same = i;
+        let flipped = i ^ (1 << target);
+
+        if bit == 0 {
+            
+            result[same] += amp * Complex::new(cos, -sin);
+        } else {
+           
+            result[flipped] += amp * Complex::new(cos, sin);
+        }
+    }
+    sv.amplitude = result;
+}

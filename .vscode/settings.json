@@ -1,0 +1,47 @@
+{
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer",
+    "editor.formatOnSave": true,
+    "editor.inlayHints.enabled": true,
+    "editor.inlineSuggest.enabled": false
+  },
+  "editor.quickSuggestions": {
+    "other": "on",
+    "comments": false,
+    "strings": true
+  },
+  "editor.wordBasedSuggestions": "matchingDocuments",
+  "editor.inlineSuggest.enabled": true,
+  "editor.tabCompletion": "on",
+  "editor.acceptSuggestionOnCommitCharacter": false,
+  "editor.acceptSuggestionOnEnter": "on",
+  "editor.suggestOnTriggerCharacters": true,
+  "editor.suggest.showMethods": true,
+  "editor.suggest.showFunctions": true,
+  "editor.suggest.showVariables": true,
+  "editor.suggest.showKeywords": true,
+  "editor.suggest.preview": true,
+  "editor.parameterHints.enabled": true,
+  "files.associations": {
+    "*.rs": "rust"
+  },
+  "rust-analyzer.completion.autoself.enable": true,
+  "rust-analyzer.completion.autoimport.enable": true,
+  "rust-analyzer.inlayHints.enable": true,
+  "rust-analyzer.inlayHints.chainingHints": true,
+  "rust-analyzer.inlayHints.closingBraceHints": true,
+  "rust-analyzer.inlayHints.lifetimeElisionHints.enable": "skip_trivial",
+  "rust-analyzer.inlayHints.typeHints": true,
+  "rust-analyzer.check.command": "check",
+  "rust-analyzer.checkOnSave": true,
+  "rust-analyzer.procMacro.enable": true,
+  "rust-analyzer.cargo.buildScripts.enable": true,
+  "rust-analyzer.diagnostics.enable": true,
+  "rust-analyzer.diagnostics.disabled": [],
+  "rust-analyzer.diagnostics.warningsAsHint": [],
+  "rust-analyzer.diagnostics.warningsAsInfo": [],
+  "github.copilot.enable": {
+    "*": true,
+    "rust": false
+  }
+}
