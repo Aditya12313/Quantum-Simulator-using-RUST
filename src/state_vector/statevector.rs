@@ -1,4 +1,5 @@
 //  Include Diagnosis
+use crate::representation::index_to_bin;
 use num_complex::Complex;
 
 pub struct StateVector {
@@ -30,13 +31,9 @@ impl StateVector {
         StateVector { n, amplitude }
     }
     pub fn bin_to_int(bin: &str) -> usize {
-        let mut res: usize = 0;
-        let bytes: Vec<char> = bin.chars().rev().collect();
-        let mut i = 0;
-        while i < bytes.len() {
-            let bit = (bytes[i] as usize) - ('0' as usize);
-            res += bit * (1 << i);
-            i += 1;
+        let mut res = 0;
+        for c in bin.chars() {
+            res = (res << 1) | (c as usize - '0' as usize);
         }
         res
     }
@@ -50,7 +47,7 @@ impl StateVector {
     }
     pub fn print_state(&self) {
         for (i, amp) in self.amplitude.iter().enumerate() {
-            println!("|{}> : {}", i, amp);
+            println!("|{}> : {}", index_to_bin(i, self.n), amp);
         }
     }
 }

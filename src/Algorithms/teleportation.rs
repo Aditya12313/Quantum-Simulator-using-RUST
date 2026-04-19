@@ -7,7 +7,7 @@ use crate::gates::Ry::ry::rygate;
 use crate::gates::X::X::xgate;
 
 use crate::gates::Z::Z::zgate;
-use crate::measurement::measurement::{ measure};
+use crate::measurement::measurement::{ measure, measure_all};
 use crate::state_vector::statevector::StateVector;
 
 use std::f64::consts::PI;
@@ -33,6 +33,7 @@ use std::io;
     let mut one = 0;
 
     let theta = PI / 4.0;
+
 
     for _ in 0..shots {
         // ----------------------------------
@@ -111,5 +112,7 @@ use std::io;
     println!("\nObserved:");
     println!("q2 = 0 → {:.4}", observed_0);
     println!("q2 = 1 → {:.4}", observed_1);
+
+
   }
   

@@ -1,8 +1,11 @@
+use crate::representation::index_to_bin;
 use crate::state_vector::statevector::StateVector;
-use std::io;
 use rand::Rng;
-
-pub fn measure(sv: &StateVector)->usize {
+use std::fs::{File, create_dir_all};
+use std::io;
+use std::io::Write;
+use std::process::Command;
+pub fn measure(sv: &StateVector) -> usize {
     let n = sv.n;
     let size = 1 << n;
     let mut ans: f64 = 0.0;
@@ -11,16 +14,15 @@ pub fn measure(sv: &StateVector)->usize {
         let amp = sv.amplitude[i];
         ans += (amp.norm_sqr());
         if r < ans {
-          return i;
+            return i;
         }
     }
-    return size-1;
-   
+    return size - 1;
 }
 
-pub fn measure_all(sv: &StateVector){
-    let n=sv.n;
-     let mut input=String::new();
+pub fn measure_all(sv: &StateVector) {
+    let n = sv.n;
+    let mut input = String::new();
     println!("Enter number of shots:");
     io::stdin().read_line(&mut input).unwrap();
     let shots: usize = input.trim().parse().unwrap_or(1024);
@@ -36,9 +38,27 @@ pub fn measure_all(sv: &StateVector){
     println!("{{");
     for i in 0..size {
         if counts[i] > 0 {
-            let state = format!("{:0width$b}", i, width = n);
+            let state = index_to_bin(i, n);
             println!("  \"{}\": {},", state, counts[i]);
         }
     }
     println!("}}");
+    create_dir_all("data").unwrap(); // folder for csv
+
+    let mut file = File::create("data/output.csv").unwrap();
+    writeln!(file, "state,count").unwrap();
+
+    for i in 0..size {
+        if counts[i] > 0 {
+            let state = index_to_bin(i, n);
+            writeln!(file, "{},{}", state, counts[i]).unwrap();
+        }
+    }
+
+     Command::new("py")
+        .arg("plot.py")
+        .current_dir(".")
+        .output()
+        .expect("Failed to run Python script");
+
 }

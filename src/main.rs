@@ -18,6 +18,7 @@ fn main() {
     }
 
   else  if choice == 2 {
+        
        teleportation();
     }
     else {

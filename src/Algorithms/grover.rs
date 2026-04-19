@@ -1,10 +1,11 @@
-use crate::gates::H::H::hgate;
-use crate::measurement::measurement::{ measure_all};
-use crate::state_vector::statevector::StateVector;
-use std::io; 
-use  std::f64::consts::PI;
-use crate::gates::X::X::xgate;
 use crate::gates::CNOT::CNOT::cnotgate;
+use crate::gates::H::H::hgate;
+use crate::gates::X::X::xgate;
+use crate::measurement::measurement::{measure, measure_all};
+use crate::representation::index_to_bin;
+use crate::state_vector::statevector::StateVector;
+use std::f64::consts::PI;
+use std::io;
 pub fn apply_diffusion(sv: &mut StateVector) {
     let n = sv.n;
 
@@ -89,7 +90,6 @@ pub fn compute_theta(n: usize, t: usize) -> f64 {
 /// Compute number of Grover iterations:
 /// floor(pi / (4 * theta))
 pub fn compute_iterations(n: usize, t: usize) -> usize {
-    
     let theta = compute_theta(n, t);
 
     (PI / (4.0 * theta)).floor() as usize
@@ -114,8 +114,6 @@ fn grover(sv: &mut StateVector, targets: &Vec<String>) {
 
         apply_diffusion(sv);
     }
-
-    
 }
 
 pub fn run_grover() {
@@ -125,13 +123,13 @@ pub fn run_grover() {
     let n: usize = input.trim().parse().unwrap_or(0);
     input.clear();
 
-    println!("Enter the target states (space separated, e.g., 101 110 001):");
+    println!("Enter the target states (Big endian):");
     io::stdin().read_line(&mut input).unwrap();
 
     let targets: Vec<String> = input
         .trim()
         .split_whitespace()
-        .map(|s| s.to_string())
+        .map(|s| s.chars().rev().collect())
         .collect();
 
     input.clear();
@@ -142,14 +140,24 @@ pub fn run_grover() {
     // Run Grover
     grover(&mut sv, &targets);
     // Step 4: Measurement
+    let n = sv.n;
+    let size = 1 << n;
+
+    let shots = 1024; // or input
+    let mut counts = vec![0usize; size];
+
+    for _ in 0..shots {
+        let res = measure(&sv);
+        counts[res] += 1;
+    }
     measure_all(&sv);
 
-    // Debug (optional)
-    println!("\nFinal probabilities:");
-    for (i, amp) in sv.amplitude.iter().enumerate() {
-        let prob = amp.norm_sqr();
-        println!("|{:0width$b}> : {:.5}", i, prob, width = n);
+    println!("\nMeasured probabilities:");
+
+    for i in 0..size {
+        if counts[i] > 0 {
+            let prob = counts[i] as f64 / shots as f64;
+            println!("|{}> : {:.5}", index_to_bin(i, n), prob);
+        }
     }
-
-
 }

@@ -1,8 +1,9 @@
-pub mod state_vector;
-pub mod gates;
-pub mod measurement;
 pub mod Algorithms;
 pub mod circuit;
+pub mod gates;
+pub mod measurement;
+pub mod representation;
+pub mod state_vector;
 pub fn add(left: u64, right: u64) -> u64 {
     left + right
 }
