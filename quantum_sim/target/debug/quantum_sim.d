@@ -1,1 +1,0 @@
-C:\Users\Aditya\ Deshmukh\.vscode\hello_rust\quantum_sim\target\debug\quantum_sim.exe: C:\Users\Aditya\ Deshmukh\.vscode\hello_rust\quantum_sim\src\lib.rs C:\Users\Aditya\ Deshmukh\.vscode\hello_rust\quantum_sim\src\main.rs
