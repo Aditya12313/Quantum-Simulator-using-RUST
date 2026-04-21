@@ -1,56 +1,62 @@
 use crate::gates::CNOT::CNOT::cnotgate;
-
 use crate::gates::H::H::hgate;
-
-use crate::gates::Ry::ry::rygate;
-
 use crate::gates::X::X::xgate;
-
 use crate::gates::Z::Z::zgate;
-use crate::measurement::measurement::{ measure, measure_all};
+use crate::gates::Ry::ry::rygate;
+use crate::measurement::measurement::measure;
 use crate::state_vector::statevector::StateVector;
 
 use std::f64::consts::PI;
 use std::io;
-  pub fn teleportation(){
-      println!("Enter number of qubits (>=3):");
+
+pub fn teleportation() {
+    let n = 3;
+
+    println!("Choose input state:");
+    println!("1 → |0>");
+    println!("2 → |1>");
+    println!("3 → |+>");
+    println!("4 → |->");
+    println!("5 → |i>");
+
     let mut input = String::new();
     io::stdin().read_line(&mut input).unwrap();
-    let n: usize = input.trim().parse().unwrap();
+    let choice: usize = input.trim().parse().unwrap_or(1);
     input.clear();
-
-    if n < 3 {
-        println!("Teleportation requires at least 3 qubits.");
-        return;
-    }
 
     println!("Enter number of shots:");
     io::stdin().read_line(&mut input).unwrap();
-    let shots: usize = input.trim().parse().unwrap();
-    input.clear();
+    let shots: usize = input.trim().parse().unwrap_or(1024);
 
-    let mut zero = 0;
-    let mut one = 0;
 
-    let theta = PI / 4.0;
-
+    let mut counts = vec![0usize; 2];
 
     for _ in 0..shots {
-        // ----------------------------------
-        // Step 0: initialize |000...0>
-        // ----------------------------------
         let mut sv = StateVector::new_zero(n);
 
         // ----------------------------------
-        // Step 1: prepare state on q0
+        // Step 1: Prepare input state
         // ----------------------------------
-        rygate(&mut sv, 0, theta);
+        match choice {
+            1 => {}
+            2 => xgate(&mut sv, 0),
+            3 => hgate(&mut sv, 0),
+            4 => {
+                xgate(&mut sv, 0);
+                hgate(&mut sv, 0);
+            }
+            5 => {
+                hgate(&mut sv, 0);
+                crate::gates::Rz::rz::Rzgate(&mut sv, 0, PI / 2.0);
+            }
+            _ => {}
+        }
 
         // ----------------------------------
-        // Step 2: Bell pair (q1, q2)
+        // Step 2: Bell pair
         // ----------------------------------
         hgate(&mut sv, 1);
-        cnotgate(&mut sv, &[1], 2); // ✅ slice instead of vec
+        cnotgate(&mut sv, &[1], 2);
 
         // ----------------------------------
         // Step 3: Alice ops
@@ -59,14 +65,14 @@ use std::io;
         hgate(&mut sv, 0);
 
         // ----------------------------------
-        // Step 4: measure (q0, q1)
+        // Step 4: Measure
         // ----------------------------------
         let outcome = measure(&sv);
 
         let m0 = (outcome >> 0) & 1;
         let m1 = (outcome >> 1) & 1;
 
-        // collapse to measured state
+        // Collapse
         let mut sv = StateVector::from_basis_states(n, vec![outcome]);
 
         // ----------------------------------
@@ -80,39 +86,23 @@ use std::io;
         }
 
         // ----------------------------------
-        // Step 6: measure final state
+        // Step 6: Final measurement
         // ----------------------------------
         let final_outcome = measure(&sv);
+        let q2 = (final_outcome >> 2) & 1;
 
-        // extract q2 (IMPORTANT FIX)
-        let q2_bit = (final_outcome >> 2) & 1;
-
-        if q2_bit == 0 {
-            zero += 1;
-        } else {
-            one += 1;
-        }
+        counts[q2] += 1; // ✅ single correct measurement
     }
 
     // ----------------------------------
-    // Final comparison (KEY PART)
+    // Results
     // ----------------------------------
-    println!("\n--- Teleportation Verification ---");
+    let p0 = counts[0] as f64 / shots as f64;
+    let p1 = counts[1] as f64 / shots as f64;
 
-    let observed_0 = zero as f64 / shots as f64;
-    let observed_1 = one as f64 / shots as f64;
+    println!("\n--- TELEPORTATION RESULT ---");
+    println!("|0> → {:.4}", p0);
+    println!("|1> → {:.4}", p1);
 
-    let expected_0 = (theta / 2.0).cos().powi(2);
-    let expected_1 = (theta / 2.0).sin().powi(2);
-
-    println!("Expected:");
-    println!("q2 = 0 → {:.4}", expected_0);
-    println!("q2 = 1 → {:.4}", expected_1);
-
-    println!("\nObserved:");
-    println!("q2 = 0 → {:.4}", observed_0);
-    println!("q2 = 1 → {:.4}", observed_1);
-
-
-  }
-  
+    crate::measurement::measurement::save_and_plot(&counts, "teleportation");
+}
