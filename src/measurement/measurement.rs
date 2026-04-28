@@ -19,21 +19,57 @@ pub fn measure(sv: &StateVector) -> usize {
     }
     return size - 1;
 }
+pub fn save_and_plot(counts: &Vec<usize>, filename: &str) {
+    create_dir_all("data").unwrap();
 
-pub fn measure_all(sv: &StateVector) {
+    let path = format!("data/{}.csv", filename);
+    let mut file = File::create(&path).unwrap();
+
+    writeln!(file, "state,count").unwrap();
+
+    // Works for ANY case (GHZ, Grover, Teleportation)
+    for (i, c) in counts.iter().enumerate() {
+        if *c > 0 {
+            writeln!(file, "{},{}", i, c).unwrap();
+        }
+    }
+
+    println!("CSV saved to {}", path);
+
+    // Call Python with filename
+    let output = Command::new("py")
+        .arg("plot.py")
+        .arg(filename)   // 🔥 IMPORTANT
+        .current_dir(".")
+        .output()
+        .expect("Failed to run Python script");
+
+    println!("Python stdout:\n{}", String::from_utf8_lossy(&output.stdout));
+    println!("Python stderr:\n{}", String::from_utf8_lossy(&output.stderr));
+}
+pub fn sample_counts(sv: &StateVector, shots: usize) -> Vec<usize> {
     let n = sv.n;
+    let size = 1 << n;
+
+    let mut counts = vec![0usize; size];
+
+    for _ in 0..shots {
+        let res = measure(sv);
+        counts[res] += 1;
+    }
+
+    counts
+}
+pub fn measure_all(sv: &StateVector) {
+     let n = sv.n;
+
     let mut input = String::new();
     println!("Enter number of shots:");
     io::stdin().read_line(&mut input).unwrap();
     let shots: usize = input.trim().parse().unwrap_or(1024);
 
+    let counts = sample_counts(sv, shots);
     let size = 1 << n;
-    let mut counts = vec![0; size];
-
-    for _ in 0..shots {
-        let res = measure(&sv);
-        counts[res] += 1;
-    }
 
     println!("{{");
     for i in 0..size {
@@ -43,22 +79,8 @@ pub fn measure_all(sv: &StateVector) {
         }
     }
     println!("}}");
-    create_dir_all("data").unwrap(); // folder for csv
 
-    let mut file = File::create("data/output.csv").unwrap();
-    writeln!(file, "state,count").unwrap();
 
-    for i in 0..size {
-        if counts[i] > 0 {
-            let state = index_to_bin(i, n);
-            writeln!(file, "{},{}", state, counts[i]).unwrap();
-        }
-    }
-
-     Command::new("py")
-        .arg("plot.py")
-        .current_dir(".")
-        .output()
-        .expect("Failed to run Python script");
+    save_and_plot(&counts, "output");
 
 }
