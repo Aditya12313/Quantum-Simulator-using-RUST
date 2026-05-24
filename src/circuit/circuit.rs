@@ -1,5 +1,6 @@
 use crate::gates::CNOT::CNOT::cnotgate;
 use crate::gates::CSWAP::CSWAP::cswap_gate;
+use crate::gates::CZ::cz::czgate;
 use crate::gates::H::H::hgate;
 use crate::gates::Rx::rx::Rxgate;
 use crate::gates::Ry::ry::rygate;
@@ -11,6 +12,44 @@ use crate::measurement::measurement::measure_all;
 use crate::representation::index_to_bin;
 use crate::state_vector::statevector::StateVector;
 use std::io;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Gate {
+    H,
+    X,
+    Y,
+    Z,
+    Rx,
+    Ry,
+    Rz,
+    Cnot,
+    Mcnot,
+    Cswap,
+    Cz,
+}
+
+impl Gate {
+    fn from_token(token: &str) -> Option<Self> {
+        match token.to_ascii_uppercase().as_str() {
+            "H" => Some(Self::H),
+            "X" => Some(Self::X),
+            "Y" => Some(Self::Y),
+            "Z" => Some(Self::Z),
+            "RX" => Some(Self::Rx),
+            "RY" => Some(Self::Ry),
+            "RZ" => Some(Self::Rz),
+            "CNOT" => Some(Self::Cnot),
+            "MCNOT" => Some(Self::Mcnot),
+            "CSWAP" => Some(Self::Cswap),
+            "CZ" => Some(Self::Cz),
+            _ => None,
+        }
+    }
+}
+
+fn parse_usize_or_default(value: &str) -> usize {
+    value.parse().unwrap_or(0)
+}
 
 pub fn circuit_builder() {
     let mut input = String::new();
@@ -40,7 +79,7 @@ pub fn circuit_builder() {
 
     loop {
         let mut ans = String::new();
-        println!("Enter gate and target (or B to break):");
+        println!("Enter a gate command (or B to break):");
         io::stdin().read_line(&mut ans).unwrap();
         let ans = ans.trim();
 
@@ -49,73 +88,108 @@ pub fn circuit_builder() {
         }
 
         let parts: Vec<&str> = ans.split_whitespace().collect();
-        let gate = parts[0];
+        if parts.is_empty() {
+            println!("Invalid input");
+            continue;
+        }
 
-        if gate == "MCNOT" {
-            input.clear();
-            println!("Enter number of control qubits:");
-            io::stdin().read_line(&mut input).unwrap();
-            let qb: usize = input.trim().parse().unwrap_or(0);
-
-            let mut control = Vec::new();
-            for i in 0..qb {
-                input.clear();
-                println!("Enter control qubit {}:", i);
-                io::stdin().read_line(&mut input).unwrap();
-                control.push(input.trim().parse().unwrap_or(0));
-            }
-
-            input.clear();
-            println!("Enter target qubit:");
-            io::stdin().read_line(&mut input).unwrap();
-            let target: usize = input.trim().parse().unwrap_or(0);
-
-            cnotgate(&mut result, &control, target);
-        } else if gate == "CSWAP" {
-            println!("Enter control qubit:");
-            io::stdin().read_line(&mut input).unwrap();
-            let cb: usize = input.trim().parse().unwrap_or(0);
-
-            let mut target = Vec::new();
-            for i in 0..2 {
-                input.clear();
-                println!("Enter target qubit {}:", i + 1);
-                io::stdin().read_line(&mut input).unwrap();
-                target.push(input.trim().parse().unwrap_or(0));
-            }
-
-            cswap_gate(&mut result, cb, &target);
-        } else if gate == "RX" || gate == "RY" || gate == "RZ" {
-            let target: usize = parts[1].parse().unwrap();
-            input.clear();
-            println!("Enter the value of theta: ");
-            io::stdin().read_line(&mut input).unwrap();
-            let theta: f64 = input
-                .trim()
-                .parse()
-                .expect("Invalid theta, enter a float like 1.57");
-            if gate == "RX" {
-                Rxgate(&mut result, target, theta as f64);
-            } else if gate == "RY" {
-                rygate(&mut result, target, theta as f64);
-            } else if gate == "RZ" {
-                Rzgate(&mut result, target, theta as f64);
-            }
-        } else {
-            if parts.len() < 2 {
-                println!("Invalid input");
+        let gate = match Gate::from_token(parts[0]) {
+            Some(gate) => gate,
+            None => {
+                println!("Unknown gate");
                 continue;
             }
+        };
 
-            let target: usize = parts[1].parse().unwrap();
+        match gate {
+            Gate::Mcnot => {
+                input.clear();
+                println!("Enter number of control qubits:");
+                io::stdin().read_line(&mut input).unwrap();
+                let qb: usize = input.trim().parse().unwrap_or(0);
 
-            match gate {
-                "H" => hgate(&mut result, target),
-                "X" => xgate(&mut result, target),
-                "Z" => zgate(&mut result, target),
-                "Y" => ygate(&mut result, target),
+                let mut control = Vec::new();
+                for i in 0..qb {
+                    input.clear();
+                    println!("Enter control qubit {}:", i);
+                    io::stdin().read_line(&mut input).unwrap();
+                    control.push(parse_usize_or_default(input.trim()));
+                }
 
-                _ => println!("Unknown gate"),
+                input.clear();
+                println!("Enter target qubit:");
+                io::stdin().read_line(&mut input).unwrap();
+                let target: usize = parse_usize_or_default(input.trim());
+
+                cnotgate(&mut result, &control, target);
+            }
+            Gate::Cswap => {
+                println!("Enter control qubit:");
+                io::stdin().read_line(&mut input).unwrap();
+                let cb: usize = parse_usize_or_default(input.trim());
+
+                let mut target = Vec::new();
+                for i in 0..2 {
+                    input.clear();
+                    println!("Enter target qubit {}:", i + 1);
+                    io::stdin().read_line(&mut input).unwrap();
+                    target.push(parse_usize_or_default(input.trim()));
+                }
+
+                cswap_gate(&mut result, cb, &target);
+            }
+            Gate::Rx | Gate::Ry | Gate::Rz => {
+                if parts.len() < 2 {
+                    println!("Invalid input");
+                    continue;
+                }
+
+                let target: usize = parse_usize_or_default(parts[1]);
+                input.clear();
+                println!("Enter the value of theta: ");
+                io::stdin().read_line(&mut input).unwrap();
+                let theta: f64 = input
+                    .trim()
+                    .parse()
+                    .expect("Invalid theta, enter a float like 1.57");
+
+                match gate {
+                    Gate::Rx => Rxgate(&mut result, target, theta),
+                    Gate::Ry => rygate(&mut result, target, theta),
+                    Gate::Rz => Rzgate(&mut result, target, theta),
+                    _ => unreachable!(),
+                }
+            }
+            Gate::Cnot | Gate::Cz => {
+                if parts.len() < 3 {
+                    println!("Invalid input");
+                    continue;
+                }
+
+                let control: usize = parse_usize_or_default(parts[1]);
+                let target: usize = parse_usize_or_default(parts[2]);
+
+                match gate {
+                    Gate::Cnot => cnotgate(&mut result, &[control], target),
+                    Gate::Cz => czgate(&mut result, control, target),
+                    _ => unreachable!(),
+                }
+            }
+            Gate::H | Gate::X | Gate::Y | Gate::Z => {
+                if parts.len() < 2 {
+                    println!("Invalid input");
+                    continue;
+                }
+
+                let target: usize = parse_usize_or_default(parts[1]);
+
+                match gate {
+                    Gate::H => hgate(&mut result, target),
+                    Gate::X => xgate(&mut result, target),
+                    Gate::Y => ygate(&mut result, target),
+                    Gate::Z => zgate(&mut result, target),
+                    _ => unreachable!(),
+                }
             }
         }
     }
