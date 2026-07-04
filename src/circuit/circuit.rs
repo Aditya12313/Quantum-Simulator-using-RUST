@@ -1,70 +1,50 @@
-use crate::gates::CNOT::CNOT::cnotgate;
-use crate::gates::CSWAP::CSWAP::cswap_gate;
-use crate::gates::CZ::cz::czgate;
-use crate::gates::H::H::hgate;
-use crate::gates::Rx::rx::Rxgate;
-use crate::gates::Ry::ry::rygate;
-use crate::gates::Rz::rz::Rzgate;
-use crate::gates::X::X::xgate;
-use crate::gates::Y::Y::ygate;
-use crate::gates::Z::Z::zgate;
-use crate::measurement::measurement::measure_all;
-use crate::representation::index_to_bin;
-use crate::state_vector::statevector::StateVector;
+use crate::Execution::execution::execute;
+use crate::state_vector::statevector::*;
+use crate::ir::hir::*;
+use crate::PasssManager::passmanager::passmanager;
+use crate::backend::statevector_backend::StatevectorBackend;
 use std::io;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Gate {
-    H,
-    X,
-    Y,
-    Z,
-    Rx,
-    Ry,
-    Rz,
-    Cnot,
-    Mcnot,
-    Cswap,
-    Cz,
+
+
+pub fn read_u32(prompt: &str) -> usize {
+    let mut input = String::new();
+
+    println!("{}", prompt);
+
+    io::stdin()
+        .read_line(&mut input)
+        .expect("Failed to read input");
+
+    input.trim().parse().expect("Invalid number")
 }
 
-impl Gate {
-    fn from_token(token: &str) -> Option<Self> {
-        match token.to_ascii_uppercase().as_str() {
-            "H" => Some(Self::H),
-            "X" => Some(Self::X),
-            "Y" => Some(Self::Y),
-            "Z" => Some(Self::Z),
-            "RX" => Some(Self::Rx),
-            "RY" => Some(Self::Ry),
-            "RZ" => Some(Self::Rz),
-            "CNOT" => Some(Self::Cnot),
-            "MCNOT" => Some(Self::Mcnot),
-            "CSWAP" => Some(Self::Cswap),
-            "CZ" => Some(Self::Cz),
-            _ => None,
-        }
-    }
-}
+pub fn read_f64(prompt: &str) -> f64 {
+    let mut input = String::new();
 
-fn parse_usize_or_default(value: &str) -> usize {
-    value.parse().unwrap_or(0)
-}
+    println!("{}", prompt);
 
+    io::stdin()
+        .read_line(&mut input)
+        .expect("Failed to read input");
+
+    input.trim().parse().expect("Invalid number")
+}
+pub fn index_to_bin(index: usize, num_qubits: usize) -> String {
+    format!("{:0width$b}", index, width = num_qubits)
+}
 pub fn circuit_builder() {
     let mut input = String::new();
     println!("Enter number of qubits:");
     io::stdin().read_line(&mut input).expect("Failed to read");
-    let n: usize = input.trim().parse().unwrap_or(0);
+     let n: usize = input.trim().parse().unwrap_or(0);
     input.clear();
 
     println!("Enter the number of basis states:");
-    io::stdin().read_line(&mut input).expect("Failed to read");
-
-    input.clear();
+   
     io::stdin().read_line(&mut input).unwrap();
     let k: usize = input.trim().parse().unwrap_or(0);
-
+    input.clear();
     let mut states = Vec::new();
 
     for i in 0..k {
@@ -75,129 +55,98 @@ pub fn circuit_builder() {
         let idx = StateVector::bin_to_int(bin);
         states.push(idx);
     }
-    let mut result = StateVector::from_basis_states(n, states);
-
+    
+    let mut circuit: Vec<HirOp> = Vec::new();
     loop {
-        let mut ans = String::new();
-        println!("Enter a gate command (or B to break):");
-        io::stdin().read_line(&mut ans).unwrap();
-        let ans = ans.trim();
+    let mut input = String::new();
 
-        if ans == "B" {
-            break;
-        }
+println!("Enter gate (or B to quit):");
+io::stdin().read_line(&mut input).unwrap();
 
-        let parts: Vec<&str> = ans.split_whitespace().collect();
-        if parts.is_empty() {
-            println!("Invalid input");
-            continue;
-        }
+let input = input.trim();
 
-        let gate = match Gate::from_token(parts[0]) {
-            Some(gate) => gate,
-            None => {
-                println!("Unknown gate");
-                continue;
-            }
-        };
+if input.eq_ignore_ascii_case("B") {
+    break;
+}
 
+let gate = match GateKind::from_token(input) {
+    Some(g) => g,
+    None => {
+        println!("Unknown gate");
+        continue;
+    }
+};
         match gate {
-            Gate::Mcnot => {
-                input.clear();
-                println!("Enter number of control qubits:");
-                io::stdin().read_line(&mut input).unwrap();
-                let qb: usize = input.trim().parse().unwrap_or(0);
+    GateKind::H | GateKind::X | GateKind::Y | GateKind::Z => {
+        let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
 
-                let mut control = Vec::new();
-                for i in 0..qb {
-                    input.clear();
-                    println!("Enter control qubit {}:", i);
-                    io::stdin().read_line(&mut input).unwrap();
-                    control.push(parse_usize_or_default(input.trim()));
-                }
+        let op = HirCircuit::HirRep(
+            gate,
+            target,
+            vec![],
+            vec![],
+        );
 
-                input.clear();
-                println!("Enter target qubit:");
-                io::stdin().read_line(&mut input).unwrap();
-                let target: usize = parse_usize_or_default(input.trim());
-
-                cnotgate(&mut result, &control, target);
-            }
-            Gate::Cswap => {
-                println!("Enter control qubit:");
-                io::stdin().read_line(&mut input).unwrap();
-                let cb: usize = parse_usize_or_default(input.trim());
-
-                let mut target = Vec::new();
-                for i in 0..2 {
-                    input.clear();
-                    println!("Enter target qubit {}:", i + 1);
-                    io::stdin().read_line(&mut input).unwrap();
-                    target.push(parse_usize_or_default(input.trim()));
-                }
-
-                cswap_gate(&mut result, cb, &target);
-            }
-            Gate::Rx | Gate::Ry | Gate::Rz => {
-                if parts.len() < 2 {
-                    println!("Invalid input");
-                    continue;
-                }
-
-                let target: usize = parse_usize_or_default(parts[1]);
-                input.clear();
-                println!("Enter the value of theta: ");
-                io::stdin().read_line(&mut input).unwrap();
-                let theta: f64 = input
-                    .trim()
-                    .parse()
-                    .expect("Invalid theta, enter a float like 1.57");
-
-                match gate {
-                    Gate::Rx => Rxgate(&mut result, target, theta),
-                    Gate::Ry => rygate(&mut result, target, theta),
-                    Gate::Rz => Rzgate(&mut result, target, theta),
-                    _ => unreachable!(),
-                }
-            }
-            Gate::Cnot | Gate::Cz => {
-                if parts.len() < 3 {
-                    println!("Invalid input");
-                    continue;
-                }
-
-                let control: usize = parse_usize_or_default(parts[1]);
-                let target: usize = parse_usize_or_default(parts[2]);
-
-                match gate {
-                    Gate::Cnot => cnotgate(&mut result, &[control], target),
-                    Gate::Cz => czgate(&mut result, control, target),
-                    _ => unreachable!(),
-                }
-            }
-            Gate::H | Gate::X | Gate::Y | Gate::Z => {
-                if parts.len() < 2 {
-                    println!("Invalid input");
-                    continue;
-                }
-
-                let target: usize = parse_usize_or_default(parts[1]);
-
-                match gate {
-                    Gate::H => hgate(&mut result, target),
-                    Gate::X => xgate(&mut result, target),
-                    Gate::Y => ygate(&mut result, target),
-                    Gate::Z => zgate(&mut result, target),
-                    _ => unreachable!(),
-                }
-            }
-        }
+        circuit.push(op);
     }
 
-    println!("\nFinal state:");
-    for (i, amp) in result.amplitude.iter().enumerate() {
-        println!("|{}⟩ = {} + {}i", index_to_bin(i, n), amp.re, amp.im);
+    GateKind::CX | GateKind::CZ => {
+        let target = vec![read_u32("Enter target qubit:")];
+        let control = vec![read_u32("Enter control qubit:")];
+
+        let op = HirCircuit::HirRep(
+            gate,
+            target,
+            control,
+            vec![],
+        );
+
+        circuit.push(op);
     }
 
-    measure_all(&result);
+    GateKind::RX | GateKind::RY | GateKind::RZ => {
+        let target = vec![read_u32("Enter target qubit:")];
+        let theta = read_f64("Enter theta (radians):");
+
+        let op = HirCircuit::HirRep(
+            gate,
+            target,
+            vec![],
+            vec![theta],
+        );
+
+        circuit.push(op);
+    }
+    GateKind::CSWAP=>{
+        let mut target = vec![read_u32("Enter target qubit1:")];
+        target.push(read_u32("Enter target qubit2:"));
+        let control = vec![read_u32("Enter control qubit:")];
+
+        let op = HirCircuit::HirRep(
+            gate,
+            target,
+            control,
+            vec![],
+        );
+
+        circuit.push(op);
+    }
+    GateKind::I=>{}
+}
+        
+    }
+    let mut  statevector=StateVector::from_basis_states(n, states);
+
+  println!("\nHIR Circuit:");
+
+for (i, op) in circuit.iter().enumerate() {
+    println!("{}: {:?}", i, op);
+}
+       circuit= passmanager(circuit,n);
+      let mut backend = StatevectorBackend {sv: statevector, };
+        execute(circuit, & mut backend);
+       println!("\nFinal state:");
+   for (i, amp) in backend.get_statevector().amplitude.iter().enumerate() {
+    println!("|{:0width$b}> : {:?}", i, amp, width=n);
+}
 }

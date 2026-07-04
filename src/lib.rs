@@ -4,6 +4,10 @@ pub mod gates;
 pub mod measurement;
 pub mod representation;
 pub mod state_vector;
+pub mod Execution;
+pub mod ir;
+pub mod backend;
+pub mod PasssManager;
 pub fn add(left: u64, right: u64) -> u64 {
     left + right
 }
