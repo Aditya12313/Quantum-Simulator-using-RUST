@@ -1,5 +1,5 @@
 use crate::backend::quantum_backend::quantum_backend;
-use crate::ir::hir::*;
+use crate::IR::hir::*;
 pub fn execute<B: quantum_backend>(
     circuit: Vec<HirOp>,
     backend: &mut B,

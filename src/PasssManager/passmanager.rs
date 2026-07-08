@@ -1,4 +1,4 @@
-use crate::ir::hir::*;
+use crate::IR::hir::*;
 pub fn passmanager(circuit: Vec<HirOp>, q: usize) -> Vec<HirOp> {
     let mut rows: Vec<Vec<GateKind>> =vec![Vec::new(); q];
 

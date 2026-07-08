@@ -1,6 +1,6 @@
 use crate::Execution::execution::execute;
 use crate::state_vector::statevector::*;
-use crate::ir::hir::*;
+use crate::IR::hir::*;
 use crate::PasssManager::passmanager::passmanager;
 use crate::backend::statevector_backend::StatevectorBackend;
 use std::io;

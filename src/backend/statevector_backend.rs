@@ -10,7 +10,7 @@ use crate::gates::X::X::xgate;
 use crate::gates::Y::Y::ygate;
 use crate::gates::Z::Z::zgate;
 use crate::backend::quantum_backend::quantum_backend;
-use crate::ir::hir::*;
+use crate::IR::hir::*;
 
 pub struct StatevectorBackend{
    pub sv:StateVector

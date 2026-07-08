@@ -1,4 +1,4 @@
-use crate::ir::hir::*;
+use crate::IR::hir::*;
 pub trait quantum_backend{
     fn execute_gate(&mut self,gate:&HirGate);
 }
