@@ -149,4 +149,5 @@ for (i, op) in circuit.iter().enumerate() {
    for (i, amp) in backend.get_statevector().amplitude.iter().enumerate() {
     println!("|{:0width$b}> : {:?}", i, amp, width=n);
 }
+    measure_all(backend.get_statevector());
 }
