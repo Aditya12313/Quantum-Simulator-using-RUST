@@ -1,13 +1,14 @@
-pub mod Algorithms;
+pub mod algorithms;
 pub mod circuit;
 pub mod gates;
 pub mod measurement;
 pub mod representation;
 pub mod state_vector;
-pub mod Execution;
-pub mod IR;
+pub mod execution;
+pub mod ir;
 pub mod backend;
-pub mod PasssManager;
+pub mod pass_manager;
+pub mod density_matrix;
 pub fn add(left: u64, right: u64) -> u64 {
     left + right
 }

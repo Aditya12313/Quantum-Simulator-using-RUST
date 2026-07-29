@@ -1,8 +1,8 @@
-use crate::gates::CNOT::CNOT::cnotgate;
-use crate::gates::H::H::hgate;
-use crate::gates::X::X::xgate;
-use crate::gates::Z::Z::zgate;
-use crate::gates::Ry::ry::rygate;
+use crate::gates::cnot::cnot::cnotgate;
+use crate::gates::h::h::hgate;
+use crate::gates::x::x::xgate;
+use crate::gates::z::z::zgate;
+
 use crate::measurement::measurement::measure;
 use crate::state_vector::statevector::StateVector;
 
@@ -47,7 +47,7 @@ pub fn teleportation() {
             }
             5 => {
                 hgate(&mut sv, 0);
-                crate::gates::Rz::rz::Rzgate(&mut sv, 0, PI / 2.0);
+                crate::gates::rz::rz::rzgate(&mut sv, 0, PI / 2.0);
             }
             _ => {}
         }
@@ -104,5 +104,5 @@ pub fn teleportation() {
     println!("|0> → {:.4}", p0);
     println!("|1> → {:.4}", p1);
 
-    crate::measurement::measurement::save_and_plot(&counts, "teleportation");
+    
 }

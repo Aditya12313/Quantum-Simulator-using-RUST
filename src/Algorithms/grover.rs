@@ -1,6 +1,6 @@
-use crate::gates::CNOT::CNOT::cnotgate;
-use crate::gates::H::H::hgate;
-use crate::gates::X::X::xgate;
+use crate::gates::cnot::cnot::cnotgate;
+use crate::gates::h::h::hgate;
+use crate::gates::x::x::xgate;
 use crate::measurement::measurement::{measure, measure_all};
 use crate::representation::index_to_bin;
 use crate::state_vector::statevector::StateVector;

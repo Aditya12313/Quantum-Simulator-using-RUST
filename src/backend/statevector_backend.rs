@@ -1,22 +1,22 @@
 use crate::state_vector::statevector::StateVector;
-use crate::gates::CNOT::CNOT::cnotgate;
-use crate::gates::CSWAP::CSWAP::cswap_gate;
-use crate::gates::CZ::cz::czgate;
-use crate::gates::H::H::hgate;
-use crate::gates::Rx::rx::Rxgate;
-use crate::gates::Ry::ry::rygate;
-use crate::gates::Rz::rz::Rzgate;
-use crate::gates::X::X::xgate;
-use crate::gates::Y::Y::ygate;
-use crate::gates::Z::Z::zgate;
-use crate::backend::quantum_backend::quantum_backend;
-use crate::IR::hir::*;
+use crate::gates::cnot::cnot::cnotgate;
+use crate::gates::cswap::cswap::cswap_gate;
+use crate::gates::cz::cz::czgate;
+use crate::gates::h::h::hgate;
+use crate::gates::rx::rx::rxgate;
+use crate::gates::ry::ry::rygate;
+use crate::gates::rz::rz::rzgate;
+use crate::gates::x::x::xgate;
+use crate::gates::y::y::ygate;
+use crate::gates::z::z::zgate;
+use crate::backend::quantum_backend::QuantumBackend;
+use crate::ir::hir::*;
 
 pub struct StatevectorBackend{
    pub sv:StateVector
 }
 
-impl quantum_backend for StatevectorBackend{
+impl QuantumBackend for StatevectorBackend{
     fn execute_gate(&mut self,gate:&HirGate) {
         match gate.kind{
             GateKind::H=>{
@@ -35,13 +35,13 @@ impl quantum_backend for StatevectorBackend{
                         cnotgate(&mut self.sv, &gate.controls, gate.targets[0]);
                     }
             GateKind::RX=>{
-                        Rxgate(&mut self.sv, gate.targets[0],gate.params[0]);
+                        rxgate(&mut self.sv, gate.targets[0],gate.params[0]);
                     }
                     GateKind::RY=>{
                         rygate(&mut self.sv, gate.targets[0],gate.params[0]);
                     }
                     GateKind::RZ=>{
-                        Rzgate(&mut self.sv, gate.targets[0],gate.params[0]);
+                        rzgate(&mut self.sv, gate.targets[0],gate.params[0]);
                     }
                     GateKind::CZ=>{
                         czgate(&mut self.sv, gate.controls[0], gate.targets[0]);

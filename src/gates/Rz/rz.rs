@@ -1,7 +1,7 @@
 use crate::state_vector::statevector::StateVector;
 use num_complex::Complex;
 
-pub fn Rzgate(sv: &mut StateVector, target: usize, theta: f64) {
+pub fn rzgate(sv: &mut StateVector, target: usize, theta: f64) {
     let n = sv.n;
     let size = 1 << n;
 

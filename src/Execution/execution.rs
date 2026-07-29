@@ -1,9 +1,6 @@
-use crate::backend::quantum_backend::quantum_backend;
-use crate::IR::hir::*;
-pub fn execute<B: quantum_backend>(
-    circuit: Vec<HirOp>,
-    backend: &mut B,
-) {
+use crate::backend::quantum_backend::QuantumBackend;
+use crate::ir::hir::*;
+pub fn execute<B: QuantumBackend>(circuit: Vec<HirOp>,backend: &mut B) {
     for op in circuit {
         match op {
             HirOp::Gate(g) => {

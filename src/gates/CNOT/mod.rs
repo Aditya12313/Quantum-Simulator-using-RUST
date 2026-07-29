@@ -1,1 +1,1 @@
-pub mod CNOT;
+pub mod cnot;

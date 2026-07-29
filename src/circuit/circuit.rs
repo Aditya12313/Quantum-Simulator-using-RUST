@@ -1,11 +1,11 @@
-use crate::Execution::execution::execute;
+use crate::execution::execution::execute;
 use crate::state_vector::statevector::*;
-use crate::IR::hir::*;
-use crate::PasssManager::passmanager::passmanager;
+use crate::ir::hir::*;
+use crate::pass_manager::passmanager::passmanager;
 use crate::backend::statevector_backend::StatevectorBackend;
 use std::io;
-
-
+use crate::density_matrix::density_matrix::*;
+use crate::measurement::measurement::*;
 
 pub fn read_u32(prompt: &str) -> usize {
     let mut input = String::new();
@@ -49,13 +49,14 @@ pub fn circuit_builder() {
 
     for i in 0..k {
         input.clear();
-        println!("Enter basis state {}:", i);
+        println!("Enter basis state {}:", (i+1));
         io::stdin().read_line(&mut input).unwrap();
         let bin = input.trim();
         let idx = StateVector::bin_to_int(bin);
         states.push(idx);
     }
-    
+     let  statevector=StateVector::from_basis_states(n, states);
+
     let mut circuit: Vec<HirOp> = Vec::new();
     loop {
     let mut input = String::new();
@@ -135,8 +136,7 @@ let gate = match GateKind::from_token(input) {
 }
         
     }
-    let mut  statevector=StateVector::from_basis_states(n, states);
-
+   
   println!("\nHIR Circuit:");
 
 for (i, op) in circuit.iter().enumerate() {
@@ -148,5 +148,24 @@ for (i, op) in circuit.iter().enumerate() {
        println!("\nFinal state:");
    for (i, amp) in backend.get_statevector().amplitude.iter().enumerate() {
     println!("|{:0width$b}> : {:?}", i, amp, width=n);
-}
+    }
+    let mut input=String::new();
+        println!("Enter the choice:(1,2)");
+        println!("1) Measure the state_vector");
+        println!("2) Density matrix implementation");
+        io::stdin().read_line(&mut input).unwrap();
+        let option:usize=input.trim().parse().unwrap(); 
+        if option==1 {measure_all(backend.get_statevector());}
+        if option==2 {
+            let sv=backend.get_statevector();
+            let mut dm=densitymatrix::pure_state(&sv);
+            densitymatrix::print_dm(&dm);
+            input.clear();
+            println!("Enter the qubit to be traced out");
+             io::stdin().read_line(&mut input).unwrap();
+             let x:usize=input.trim().parse().unwrap(); 
+             let mut new_dm=densitymatrix::partial_trace(&dm,x,n);
+            densitymatrix::print_dm(&new_dm);
+        }
+
 }
