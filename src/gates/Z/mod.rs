@@ -1,1 +1,1 @@
-pub mod Z;
+pub mod z;

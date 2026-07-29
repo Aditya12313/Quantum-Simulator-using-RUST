@@ -1,4 +1,4 @@
-use crate::IR::hir::GateKind;
+use crate::ir::hir::GateKind;
 
 #[derive(Debug, Clone)]
 pub struct IR {
