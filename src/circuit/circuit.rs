@@ -148,24 +148,6 @@ for (i, op) in circuit.iter().enumerate() {
        println!("\nFinal state:");
    for (i, amp) in backend.get_statevector().amplitude.iter().enumerate() {
     println!("|{:0width$b}> : {:?}", i, amp, width=n);
-    }
-    let mut input=String::new();
-        println!("Enter the choice:(1,2)");
-        println!("1) Measure the state_vector");
-        println!("2) Density matrix implementation");
-        io::stdin().read_line(&mut input).unwrap();
-        let option:usize=input.trim().parse().unwrap(); 
-        if option==1 {measure_all(backend.get_statevector());}
-        if option==2 {
-            let sv=backend.get_statevector();
-            let mut dm=densitymatrix::pure_state(&sv);
-            densitymatrix::print_dm(&dm);
-            input.clear();
-            println!("Enter the qubit to be traced out");
-             io::stdin().read_line(&mut input).unwrap();
-             let x:usize=input.trim().parse().unwrap(); 
-             let mut new_dm=densitymatrix::partial_trace(&dm,x,n);
-            densitymatrix::print_dm(&new_dm);
-        }
-
+}
+    measure_all(backend.get_statevector());
 }
