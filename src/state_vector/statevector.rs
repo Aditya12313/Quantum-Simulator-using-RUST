@@ -1,7 +1,17 @@
 //  Include Diagnosis
 use crate::representation::index_to_bin;
 use num_complex::Complex;
-use crate::backend::statevector_backend::StatevectorBackend;
+use crate::gates::cnot::cnot::cnotgate;
+use crate::gates::cswap::cswap::cswap_gate;
+use crate::gates::cz::cz::czgate;
+use crate::gates::h::h::hgate;
+use crate::gates::rx::rx::rxgate;
+use crate::gates::ry::ry::rygate;
+use crate::gates::rz::rz::rzgate;
+use crate::gates::x::x::xgate;
+use crate::gates::y::y::ygate;
+use crate::gates::z::z::zgate;
+use crate::backend::backend::*;
 pub struct StateVector {
     pub n: usize,
     pub amplitude: Vec<Complex<f64>>,
@@ -50,5 +60,38 @@ impl StateVector {
         Bra{
             amplitude:self.amplitude.iter().map(|x| x.conj()).collect(),
         }
+    }
+}
+
+impl QuantumState for StateVector{
+    fn apply_h(&mut self,target:usize){
+        hgate(self,target);
+    }
+    fn apply_x(&mut self,target:usize){
+        xgate(self,target);
+    }
+    fn apply_z(&mut self,target:usize){
+        zgate(self,target);
+    }
+    fn apply_y(&mut self,target:usize){
+        ygate(self,target);
+    }
+    fn apply_rx(&mut self,target:usize,theta:f64){
+        rxgate(self,target,theta);
+    }
+    fn apply_ry(&mut self,target:usize,theta:f64){
+        rygate(self,target,theta);
+    }
+    fn apply_rz(&mut self,target:usize,theta:f64){
+        rzgate(self,target,theta);
+    }
+    fn apply_cnot(&mut self,controls: &[usize],target:usize){
+        cnotgate(self,controls,target);
+    }
+    fn apply_cswap(&mut self,control:usize,targets: &[usize]){
+        cswap_gate(self,control,targets);
+    }
+    fn apply_cz(&mut self,control:usize,target:usize){
+        czgate(self,control,target);
     }
 }

@@ -9,7 +9,7 @@ pub fn czgate(sv: &mut StateVector, control: usize, target: usize) {
         let target_bit = (i >> target) & 1;
 
         if control_bit == 1 && target_bit == 1 {
-            sv.amplitude[i] *= Complex::new(-1.0, 0.0); // phase flip
+            sv.amplitude[i] *= Complex::new(-1.0, 0.0); 
         }
     }
 }
