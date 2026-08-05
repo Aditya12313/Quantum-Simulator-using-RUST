@@ -2,7 +2,7 @@ use crate::execution::execution::execute;
 use crate::state_vector::statevector::*;
 use crate::ir::hir::*;
 use crate::pass_manager::passmanager::passmanager;
-use crate::backend::statevector_backend::StatevectorBackend;
+use crate::backend::backend::Backend;
 use std::io;
 use crate::density_matrix::density_matrix::*;
 use crate::measurement::measurement::*;
@@ -55,6 +55,12 @@ pub fn circuit_builder() {
         let idx = StateVector::bin_to_int(bin);
         states.push(idx);
     }
+    input.clear();
+        println!("Enter the choice:(1,2)");
+        println!("1) Measure the state_vector");
+        println!("2) Density matrix implementation");
+        io::stdin().read_line(&mut input).unwrap();
+        let option:usize=input.trim().parse().unwrap(); 
      let  statevector=StateVector::from_basis_states(n, states);
 
     let mut circuit: Vec<HirOp> = Vec::new();
@@ -143,29 +149,113 @@ for (i, op) in circuit.iter().enumerate() {
     println!("{}: {:?}", i, op);
 }
        circuit= passmanager(circuit,n);
-      let mut backend = StatevectorBackend {sv: statevector, };
+      let mut backend = Backend {state: statevector, };
         execute(circuit, & mut backend);
        println!("\nFinal state:");
-   for (i, amp) in backend.get_statevector().amplitude.iter().enumerate() {
+   for (i, amp) in backend.get_state().amplitude.iter().enumerate() {
     println!("|{:0width$b}> : {:?}", i, amp, width=n);
     }
-    let mut input=String::new();
-        println!("Enter the choice:(1,2)");
-        println!("1) Measure the state_vector");
-        println!("2) Density matrix implementation");
-        io::stdin().read_line(&mut input).unwrap();
-        let option:usize=input.trim().parse().unwrap(); 
-        if option==1 {measure_all(backend.get_statevector());}
+    
+        if option==1 {measure_all(backend.get_state());}
         if option==2 {
-            let sv=backend.get_statevector();
+            let sv=backend.get_state();
             let mut dm=densitymatrix::pure_state(&sv);
-            densitymatrix::print_dm(&dm);
+            
+            let mut circuit: Vec<HirOp> = Vec::new();
+           loop {
+                let mut input = String::new();
+
+            println!("Enter the operation (or B to quit):");
+        io::stdin().read_line(&mut input).unwrap();
+
+        let input = input.trim();
+
+        if input.eq_ignore_ascii_case("B") {
+            break;
+        }
+
+        let gate = match GateKind::from_token(input) {
+            Some(g) => g,
+            None => {
+                println!("Unknown gate");
+                continue;
+            }
+        };
+                match gate {
+            GateKind::H | GateKind::X | GateKind::Y | GateKind::Z => {
+                let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
+
+                let op = HirCircuit::HirRep(
+                    gate,
+                    target,
+                    vec![],
+                    vec![],
+                );
+
+                circuit.push(op);
+            }
+
+            GateKind::CX | GateKind::CZ => {
+                let target = vec![read_u32("Enter target qubit:")];
+                let control = vec![read_u32("Enter control qubit:")];
+
+                let op = HirCircuit::HirRep(
+                    gate,
+                    target,
+                    control,
+                    vec![],
+                );
+
+                circuit.push(op);
+            }
+
+            GateKind::RX | GateKind::RY | GateKind::RZ => {
+                let target = vec![read_u32("Enter target qubit:")];
+                let theta = read_f64("Enter theta (radians):");
+
+                let op = HirCircuit::HirRep(
+                    gate,
+                    target,
+                    vec![],
+                    vec![theta],
+                );
+
+                circuit.push(op);
+            }
+            GateKind::CSWAP=>{
+                let mut target = vec![read_u32("Enter target qubit1:")];
+                target.push(read_u32("Enter target qubit2:"));
+                let control = vec![read_u32("Enter control qubit:")];
+
+                let op = HirCircuit::HirRep(
+                    gate,
+                    target,
+                    control,
+                    vec![],
+                );
+
+                circuit.push(op);
+            }
+            GateKind::I=>{}
+        }
+                
+    }
+                let mut backend = Backend {state: dm, };
+                execute(circuit, & mut backend);
+
+            
+            println!("Enter the qubit to be traced out (-1 to skip):");
             input.clear();
-            println!("Enter the qubit to be traced out");
-             io::stdin().read_line(&mut input).unwrap();
-             let x:usize=input.trim().parse().unwrap(); 
-             let mut new_dm=densitymatrix::partial_trace(&dm,x,n);
-            densitymatrix::print_dm(&new_dm);
+            io::stdin().read_line(&mut input).unwrap();
+
+            let x: isize = input.trim().parse().unwrap();
+
+            if x != -1 {
+                let new_dm = densitymatrix::partial_trace(backend.get_state(), x as usize, n);
+                densitymatrix::print_dm(&new_dm);
+            } else {
+                densitymatrix::print_dm(backend.get_state());
+            }
         }
 
 }

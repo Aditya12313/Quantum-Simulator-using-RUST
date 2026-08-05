@@ -1,2 +1,2 @@
-pub mod statevector_backend;
+pub mod backend;
 pub mod quantum_backend;
