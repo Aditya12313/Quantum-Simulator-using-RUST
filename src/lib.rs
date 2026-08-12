@@ -1,4 +1,4 @@
-pub mod algorithms;
+//pub mod algorithms;
 pub mod circuit;
 pub mod gates;
 pub mod measurement;
@@ -9,6 +9,7 @@ pub mod ir;
 pub mod backend;
 pub mod pass_manager;
 pub mod density_matrix;
+//pub mod evaluation;
 pub fn add(left: u64, right: u64) -> u64 {
     left + right
 }

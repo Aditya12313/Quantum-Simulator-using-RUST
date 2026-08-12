@@ -1,11 +1,17 @@
 use crate::state_vector::statevector::StateVector;
 use num_complex::Complex;
 
-pub fn hgate(sv: &mut StateVector, target: usize) {
+pub fn hgate(
+    sv: &mut StateVector,
+    result: &mut Vec<Complex<f64>>,
+    target: usize,
+) {
     let n = sv.n;
     let size = 1 << n;
 
-    let mut result = vec![Complex::new(0.0, 0.0); size];
+    // Reuse the existing buffer
+    result.fill(Complex::new(0.0, 0.0));
+
     let inv_sqrt = 1.0 / (2.0_f64).sqrt();
 
     for i in 0..size {
@@ -27,6 +33,6 @@ pub fn hgate(sv: &mut StateVector, target: usize) {
             result[same] -= amp * inv_sqrt;
         }
     }
-    sv.amplitude = result;
-}
 
+    std::mem::swap(&mut sv.amplitude, result);
+}

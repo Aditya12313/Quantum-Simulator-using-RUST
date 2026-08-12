@@ -1,11 +1,11 @@
 use crate::density_matrix::density_matrix::*;
 use num_complex::Complex;
 
-pub fn hgate(dm: &mut densitymatrix, target: usize) {
+pub fn hgate(dm: &mut densitymatrix,result: &mut Vec<Complex<f64>>, target: usize) {
     let size=dm.data.len();
     let n=(size as f64).sqrt() as usize;
 
-    let mut result = vec![Complex::new(0.0, 0.0); size];
+    result.fill(Complex::new(0.0, 0.0));
     let inv_sqrt = 1.0 / (2.0_f64).sqrt();
 
     for i in 0..size {
@@ -54,5 +54,5 @@ pub fn hgate(dm: &mut densitymatrix, target: usize) {
             result[row_flipped*n+col_flipped]+=amp*row_coeff[1]*col_coeff[1];
         } 
     }
-    dm.data = result;
+    std::mem::swap(&mut dm.data, result);
 }

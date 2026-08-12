@@ -11,6 +11,9 @@ use crate::gates::rz::rz::rzgate;
 use crate::gates::x::x::xgate;
 use crate::gates::y::y::ygate;
 use crate::gates::z::z::zgate;
+use crate::gates::s::s::sgate;
+use crate::gates::t::t::tgate;
+use crate::gates::swap::swap::swap_gate;
 use crate::backend::backend::*;
 pub struct StateVector {
     pub n: usize,
@@ -64,34 +67,43 @@ impl StateVector {
 }
 
 impl QuantumState for StateVector{
-    fn apply_h(&mut self,target:usize){
-        hgate(self,target);
+    fn apply_h(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
+        hgate(self,scratch,target);
     }
-    fn apply_x(&mut self,target:usize){
-        xgate(self,target);
+    fn apply_x(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
+        xgate(self,scratch,target);
     }
-    fn apply_z(&mut self,target:usize){
-        zgate(self,target);
+    fn apply_z(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
+        zgate(self,scratch,target);
     }
-    fn apply_y(&mut self,target:usize){
-        ygate(self,target);
+    fn apply_y(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
+        ygate(self,scratch,target);
     }
-    fn apply_rx(&mut self,target:usize,theta:f64){
-        rxgate(self,target,theta);
+    fn apply_rx(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
+        rxgate(self,scratch,target,theta);
     }
-    fn apply_ry(&mut self,target:usize,theta:f64){
-        rygate(self,target,theta);
+    fn apply_ry(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
+        rygate(self,scratch,target,theta);
     }
-    fn apply_rz(&mut self,target:usize,theta:f64){
-        rzgate(self,target,theta);
+    fn apply_rz(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
+        rzgate(self,scratch,target,theta);
     }
-    fn apply_cnot(&mut self,controls: &[usize],target:usize){
-        cnotgate(self,controls,target);
+    fn apply_cnot(&mut self,controls: &[usize],scratch: &mut Vec<Complex<f64>>,target:usize){
+        cnotgate(self,controls,scratch,target);
     }
-    fn apply_cswap(&mut self,control:usize,targets: &[usize]){
-        cswap_gate(self,control,targets);
+    fn apply_cswap(&mut self,scratch: &mut Vec<Complex<f64>>,control:usize,targets: &[usize]){
+        cswap_gate(self,scratch,control,targets);
     }
-    fn apply_cz(&mut self,control:usize,target:usize){
-        czgate(self,control,target);
+    fn apply_cz(&mut self,control:usize,scratch: &mut Vec<Complex<f64>>, target:usize){
+        czgate(self,control,scratch,target);
+    }
+    fn apply_s(&mut self,scratch: &mut Vec<Complex<f64>>, target:usize){
+        sgate(self,scratch,target);
+    }
+    fn apply_t(&mut self,scratch: &mut Vec<Complex<f64>>, target:usize){
+        tgate(self,scratch,target);
+    }
+    fn apply_swap(&mut self,scratch: &mut Vec<Complex<f64>>,targets: &[usize]){
+        swap_gate(self,scratch,targets);
     }
 }

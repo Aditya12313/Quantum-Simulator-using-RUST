@@ -1,8 +1,11 @@
     use crate::state_vector::statevector::StateVector;
-  
-    pub fn cnotgate(sv: &mut StateVector,control:&[usize],target:usize){
-    let size = sv.amplitude.len();
-    let mut result = vec![num_complex::Complex::new(0.0, 0.0); size];
+  use num_complex::Complex;
+    pub fn cnotgate(sv: &mut StateVector,control:&[usize], result: &mut Vec<Complex<f64>>,
+    target: usize,
+) {
+    let n = sv.n;
+    let size = 1 << n;
+    result.fill(Complex::new(0.0, 0.0));
     for i in 0..size {
         let mut all_one = true;
 
@@ -23,5 +26,5 @@
        
     }
 
-    sv.amplitude = result;
+    std::mem::swap(&mut sv.amplitude, result);
     }

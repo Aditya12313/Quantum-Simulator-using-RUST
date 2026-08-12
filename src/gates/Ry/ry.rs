@@ -1,15 +1,15 @@
 use crate::state_vector::statevector::StateVector;
 use num_complex::Complex;
 
-pub fn rygate(sv: &mut StateVector, target: usize,theta: f64){
+pub fn rygate(sv: &mut StateVector,result: &mut Vec<Complex<f64>>, target: usize,theta: f64){
     let n=sv.n;
     let size=1<<n;
-    let mut result=vec![Complex::new(0.0,0.0);size];
+    result.fill(Complex::new(0.0, 0.0));
     let cos=(theta/2 as f64).cos();
     let sin=(theta/2 as f64).sin();
     for i in 0..size{
         let amp=sv.amplitude[i];
-        let bit=(i>>target)&1;
+        let bit=(i>>target)&1; 
         let same=i;
         let flipped=i^(1<<target);
         if bit==0{
@@ -21,5 +21,5 @@ pub fn rygate(sv: &mut StateVector, target: usize,theta: f64){
             result[flipped]+=amp*cos;
         }
     }
-    sv.amplitude=result;
+    std::mem::swap(&mut sv.amplitude, result);
 }

@@ -1,11 +1,11 @@
 use crate::state_vector::statevector::StateVector;
 use num_complex::Complex;
 
-pub fn rxgate(sv: &mut StateVector, target: usize, theta: f64) {
+pub fn rxgate(sv: &mut StateVector,  result: &mut Vec<Complex<f64>>,target: usize, theta: f64) {
     let n = sv.n;
     let size = 1 << n;
 
-    let mut result = vec![Complex::new(0.0, 0.0); size];
+   result.fill(Complex::new(0.0, 0.0));
     let cos = (theta / 2.0).cos();
     let sin = (theta / 2.0).sin();
 
@@ -28,5 +28,5 @@ pub fn rxgate(sv: &mut StateVector, target: usize, theta: f64) {
             result[same] += amp * Complex::new(0.0, -sin);
         }
     }
-    sv.amplitude = result;
+    std::mem::swap(&mut sv.amplitude, result);
 }

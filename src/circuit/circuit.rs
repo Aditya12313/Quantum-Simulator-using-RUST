@@ -4,6 +4,7 @@ use crate::ir::hir::*;
 use crate::pass_manager::passmanager::passmanager;
 use crate::backend::backend::Backend;
 use std::io;
+use num_complex::Complex;
 use crate::density_matrix::density_matrix::*;
 use crate::measurement::measurement::*;
 
@@ -84,7 +85,7 @@ let gate = match GateKind::from_token(input) {
     }
 };
         match gate {
-    GateKind::H | GateKind::X | GateKind::Y | GateKind::Z => {
+    GateKind::H | GateKind::X | GateKind::Y | GateKind::Z | GateKind::S| GateKind::T => {
         let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
 
         let op = HirCircuit::HirRep(
@@ -138,6 +139,19 @@ let gate = match GateKind::from_token(input) {
 
         circuit.push(op);
     }
+    GateKind::SWAP=>{
+        let mut target = vec![read_u32("Enter target qubit1:")];
+        target.push(read_u32("Enter target qubit2:"));
+
+        let op = HirCircuit::HirRep(
+            gate,
+            target,
+            vec![],
+            vec![],
+        );
+
+        circuit.push(op);
+    }
     GateKind::I=>{}
 }
         
@@ -149,11 +163,16 @@ for (i, op) in circuit.iter().enumerate() {
     println!("{}: {:?}", i, op);
 }
        circuit= passmanager(circuit,n);
-      let mut backend = Backend {state: statevector, };
-        execute(circuit, & mut backend);
+      let size = 1 << n;
+
+        let mut backend = Backend {
+            state: statevector,
+            scratch: vec![Complex::new(0.0,0.0); size],
+        };
+    execute(circuit, &mut backend);
        println!("\nFinal state:");
    for (i, amp) in backend.get_state().amplitude.iter().enumerate() {
-    println!("|{:0width$b}> : {:?}", i, amp, width=n);
+    println!("|{:0width$b}> : {:.6}", i, amp, width=n);
     }
     
         if option==1 {measure_all(backend.get_state());}
@@ -182,7 +201,7 @@ for (i, op) in circuit.iter().enumerate() {
             }
         };
                 match gate {
-            GateKind::H | GateKind::X | GateKind::Y | GateKind::Z => {
+            GateKind::H | GateKind::X | GateKind::Y | GateKind::Z | GateKind::S| GateKind::T => {
                 let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
 
                 let op = HirCircuit::HirRep(
@@ -236,13 +255,31 @@ for (i, op) in circuit.iter().enumerate() {
 
                 circuit.push(op);
             }
+            GateKind::SWAP=>{
+                let mut target = vec![read_u32("Enter target qubit1:")];
+                target.push(read_u32("Enter target qubit2:"));
+
+                let op = HirCircuit::HirRep(
+                    gate,
+                    target,
+                    vec![],
+                    vec![],
+                );
+
+                circuit.push(op);
+            }
             GateKind::I=>{}
         }
                 
     }
-                let mut backend = Backend {state: dm, };
-                execute(circuit, & mut backend);
+             let size = dm.data.len();
+                let mut backend = Backend {state: dm,  scratch: vec![Complex::new(0.0,0.0); size],};
+                circuit= passmanager(circuit,n);
+               
 
+                execute(circuit, &mut backend);
+
+               
             
             println!("Enter the qubit to be traced out (-1 to skip):");
             input.clear();

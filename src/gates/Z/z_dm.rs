@@ -1,11 +1,10 @@
 use crate::density_matrix::density_matrix::*;
 use num_complex::Complex;
 
-pub fn zgate(dm: &mut densitymatrix, target: usize) {
+pub fn zgate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, target:usize){
     let size=dm.data.len();
     let n=(size as f64).sqrt() as usize;
-
-    let mut result = vec![Complex::new(0.0, 0.0); size];
+    result.fill(Complex::new(0.0, 0.0));
     
     for i in 0..size {
         let amp = dm.data[i];
@@ -21,5 +20,5 @@ pub fn zgate(dm: &mut densitymatrix, target: usize) {
       let col_phase = if col_bit == 0 { 1.0 } else { -1.0 };
       result[row*n+col] += amp*row_phase*col_phase
     }
-    dm.data = result;
+    std::mem::swap(&mut dm.data, result);
 }
