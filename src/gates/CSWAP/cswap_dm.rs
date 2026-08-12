@@ -1,11 +1,11 @@
 use crate::density_matrix::density_matrix::*;
 use num_complex::Complex;
 
-pub fn cswap_gate(dm: &mut densitymatrix, control: usize, target: &[usize]) {
+pub fn cswap_gate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, control: usize, target: &[usize]) {
     let size = dm.data.len();
     let dim = (size as f64).sqrt() as usize;
 
-    let mut result = vec![Complex::new(0.0, 0.0); size];
+    result.fill(Complex::new(0.0, 0.0));
 
     for i in 0..size {
         let amp = dm.data[i];
@@ -44,5 +44,5 @@ pub fn cswap_gate(dm: &mut densitymatrix, control: usize, target: &[usize]) {
         result[new_row * dim + new_col] += amp;
     }
 
-    dm.data = result;
+    std::mem::swap(&mut dm.data, result);
 }

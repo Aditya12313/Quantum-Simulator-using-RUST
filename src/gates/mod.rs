@@ -8,3 +8,6 @@ pub mod rx;
 pub mod ry;
 pub mod rz;
 pub mod cz;
+pub mod s;
+pub mod t;
+pub mod swap;

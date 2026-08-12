@@ -4,6 +4,7 @@ pub enum GateKind {
     CSWAP,
     CX,CZ,
     RX, RY, RZ,
+    S,T,SWAP,
      // internal identity
    I //Identity
 }
@@ -63,6 +64,10 @@ impl GateKind {
             "RZ" => Some(Self::RZ),
             "CNOT" => Some(Self::CX),
             "CZ" => Some(Self::CZ),
+            "SWAP"=> Some(Self::SWAP),
+            "S"=> Some(Self::S),
+            "T"=> Some(Self::T),
+            "CSWAP"=> Some(Self::CSWAP),
             _ => None,
         }
     }

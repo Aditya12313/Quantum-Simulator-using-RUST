@@ -1,11 +1,10 @@
 use crate::density_matrix::density_matrix::*;
 use num_complex::Complex;
 
-pub fn xgate(dm: &mut densitymatrix, target: usize) {
+pub fn xgate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, target:usize){
     let size=dm.data.len();
     let n=(size as f64).sqrt() as usize;
-
-    let mut result = vec![Complex::new(0.0, 0.0); size];
+    result.fill(Complex::new(0.0, 0.0));
     
     for i in 0..size {
         let amp = dm.data[i];
@@ -20,5 +19,5 @@ pub fn xgate(dm: &mut densitymatrix, target: usize) {
 
         result[new_row * n + new_col] += amp;
     }
-    dm.data = result;
+    std::mem::swap(&mut dm.data, result);
 }
