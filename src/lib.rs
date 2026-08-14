@@ -1,4 +1,4 @@
-//pub mod algorithms;
+pub mod algorithms;
 pub mod circuit;
 pub mod gates;
 pub mod measurement;

@@ -1,40 +1,107 @@
-use crate::density_matrix::density_matrix::*;
+use crate::density_matrix::density_matrix::DensityMatrix;
 use num_complex::Complex;
+use rayon::prelude::*;
 
-pub fn czgate(dm: &mut densitymatrix,control:usize, result: &mut Vec<Complex<f64>>, target: usize) {
-    let size=dm.data.len();
-    let n=(size as f64).sqrt() as usize;
-     result.fill(Complex::new(0.0, 0.0));
-    let mut all_one = true;
-    for i in 0..size {
-        let amp = dm.data[i];
-        let row=i/n;
-        let col=i%n;
-        let mut row_all_one = true;
-        let mut col_all_one = true;
+pub fn czgate(
+    dm: &mut DensityMatrix,
+    control: usize,
+    scratch: &mut Vec<Complex<f64>>,
+    target: usize,
+) {
+    assert!(
+        control < dm.n,
+        "Control qubit {} is out of range for {} qubits",
+        control,
+        dm.n
+    );
 
-            {
-                if ((row >> control) & 1) == 0 {
-                    row_all_one = false;
-                }
+    assert!(
+        target < dm.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        dm.n
+    );
 
-                if ((col >> control) & 1) == 0 {
-                    col_all_one = false;
-                }
+    assert!(
+        control != target,
+        "CZ control and target qubits must be different"
+    );
+
+    let dimension = 1usize
+        .checked_shl(dm.n as u32)
+        .expect("Density matrix dimension overflow");
+
+    let control_mask = 1usize << control;
+    let target_mask = 1usize << target;
+
+    assert_eq!(
+        dm.data.len(),
+        dimension * dimension,
+        "Density matrix size does not match number of qubits"
+    );
+
+    assert_eq!(
+        scratch.len(),
+        dm.data.len(),
+        "Scratch buffer size does not match density matrix size"
+    );
+
+    /*
+     * CZ = diag(1, 1, 1, -1)
+     *
+     * rho' = CZ rho CZ†
+     *
+     * Since CZ is diagonal and Hermitian:
+     *
+     * CZ† = CZ
+     *
+     * Therefore:
+     *
+     * rho'[row, col] =
+     *     phase(row) * rho[row, col] * phase(col)
+     */
+
+    scratch
+        .par_chunks_mut(dimension)
+        .enumerate()
+        .for_each(|(row, result_row)| {
+            /*
+             * Determine the phase associated with this row.
+             *
+             * CZ gives -1 only when both control and
+             * target bits are 1.
+             */
+            let row_active =
+                (row & control_mask) != 0 &&
+                (row & target_mask) != 0;
+
+            let row_phase = if row_active {
+                -1.0
+            } else {
+                1.0
+            };
+
+            for col in 0..dimension {
+                let col_active =
+                    (col & control_mask) != 0 &&
+                    (col & target_mask) != 0;
+
+                let col_phase = if col_active {
+                    -1.0
+                } else {
+                    1.0
+                };
+
+                let index = row * dimension + col;
+
+                result_row[col] =
+                    dm.data[index] * row_phase * col_phase;
             }
-           
-            if amp == Complex::new(0.0, 0.0) { continue; }
-            let row_bit = (row >> target) & 1;
-             let col_bit = (col>>target) & 1;
-             let mut row_phase=1.0;
-             let mut col_phase=1.0;
-             if row_all_one{
-                 row_phase = if row_bit == 0 { 1.0 } else { -1.0 };
-             }
-             if col_all_one{
-                 col_phase = if col_bit == 0 { 1.0 } else { -1.0 };
-             }
-             result[row*n+col]+=amp*row_phase*col_phase;
-    }
-     std::mem::swap(&mut dm.data, result);
+        });
+
+    /*
+     * The scratch buffer now contains the transformed
+     * density matrix.
+     */
+    std::mem::swap(&mut dm.data, scratch);
 }

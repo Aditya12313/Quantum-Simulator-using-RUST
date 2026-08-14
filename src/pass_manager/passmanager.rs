@@ -89,7 +89,7 @@ pub fn passmanager(circuit: Vec<HirOp>, q: usize) -> Vec<HirOp> {
                     let qubit = g.targets[0];
 
                     if rows[qubit][ptr[qubit]] != GateKind::I {
-                        fin_circ.push(HirCircuit::HirRep(
+                        fin_circ.push(HirCircuit::hir_rep(
                             g.kind,
                             g.targets.clone(),
                             vec![],

@@ -1,4 +1,3 @@
-use crate::state_vector::statevector::StateVector;
 use num_complex::Complex;
 use crate::backend::quantum_backend::QuantumBackend;
 use crate::ir::hir::*;
@@ -10,13 +9,13 @@ pub trait QuantumState {
 
     fn apply_y(&mut self,scratch: &mut Vec<Complex<f64>>, target: usize);
 
-    fn apply_z(&mut self,scratch: &mut Vec<Complex<f64>>, target: usize);
+    fn apply_z(&mut self, target: usize);
 
     fn apply_rx(&mut self,scratch: &mut Vec<Complex<f64>>, target: usize, theta: f64);
 
     fn apply_ry(&mut self,scratch: &mut Vec<Complex<f64>>, target: usize, theta: f64);
 
-    fn apply_rz(&mut self,scratch: &mut Vec<Complex<f64>>, target: usize, theta: f64);
+    fn apply_rz(&mut self, target: usize, theta: f64);
 
     fn apply_cnot(&mut self,controls: &[usize],scratch: &mut Vec<Complex<f64>>,  target: usize);
 
@@ -49,7 +48,7 @@ impl <T: QuantumState> QuantumBackend for Backend<T>{
                 self.state.apply_y(&mut self.scratch,gate.targets[0]);
             }
             GateKind::Z=>{
-                self.state.apply_z(&mut self.scratch,gate.targets[0]);
+                self.state.apply_z(gate.targets[0]);
             }
              GateKind::CX=>{
                         self.state.apply_cnot( &gate.controls,&mut self.scratch, gate.targets[0]);
@@ -61,7 +60,7 @@ impl <T: QuantumState> QuantumBackend for Backend<T>{
                         self.state.apply_ry(&mut self.scratch, gate.targets[0],gate.params[0]);
                     }
                     GateKind::RZ=>{
-                        self.state.apply_rz(&mut self.scratch, gate.targets[0],gate.params[0]);
+                        self.state.apply_rz( gate.targets[0],gate.params[0]);
                     }
                     GateKind::CZ=>{
                         self.state.apply_cz( gate.controls[0],&mut self.scratch, gate.targets[0]);

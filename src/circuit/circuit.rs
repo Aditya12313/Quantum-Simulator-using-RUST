@@ -88,7 +88,7 @@ let gate = match GateKind::from_token(input) {
     GateKind::H | GateKind::X | GateKind::Y | GateKind::Z | GateKind::S| GateKind::T => {
         let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
 
-        let op = HirCircuit::HirRep(
+        let op = HirCircuit::hir_rep(
             gate,
             target,
             vec![],
@@ -102,7 +102,7 @@ let gate = match GateKind::from_token(input) {
         let target = vec![read_u32("Enter target qubit:")];
         let control = vec![read_u32("Enter control qubit:")];
 
-        let op = HirCircuit::HirRep(
+        let op = HirCircuit::hir_rep(
             gate,
             target,
             control,
@@ -116,7 +116,7 @@ let gate = match GateKind::from_token(input) {
         let target = vec![read_u32("Enter target qubit:")];
         let theta = read_f64("Enter theta (radians):");
 
-        let op = HirCircuit::HirRep(
+        let op = HirCircuit::hir_rep(
             gate,
             target,
             vec![],
@@ -130,7 +130,7 @@ let gate = match GateKind::from_token(input) {
         target.push(read_u32("Enter target qubit2:"));
         let control = vec![read_u32("Enter control qubit:")];
 
-        let op = HirCircuit::HirRep(
+        let op = HirCircuit::hir_rep(
             gate,
             target,
             control,
@@ -143,7 +143,7 @@ let gate = match GateKind::from_token(input) {
         let mut target = vec![read_u32("Enter target qubit1:")];
         target.push(read_u32("Enter target qubit2:"));
 
-        let op = HirCircuit::HirRep(
+        let op = HirCircuit::hir_rep(
             gate,
             target,
             vec![],
@@ -178,7 +178,7 @@ for (i, op) in circuit.iter().enumerate() {
         if option==1 {measure_all(backend.get_state());}
         if option==2 {
             let sv=backend.get_state();
-            let mut dm=densitymatrix::pure_state(&sv);
+            let dm=DensityMatrix::pure_state(&sv);
             
             let mut circuit: Vec<HirOp> = Vec::new();
            loop {
@@ -204,7 +204,7 @@ for (i, op) in circuit.iter().enumerate() {
             GateKind::H | GateKind::X | GateKind::Y | GateKind::Z | GateKind::S| GateKind::T => {
                 let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
 
-                let op = HirCircuit::HirRep(
+                let op = HirCircuit::hir_rep(
                     gate,
                     target,
                     vec![],
@@ -218,7 +218,7 @@ for (i, op) in circuit.iter().enumerate() {
                 let target = vec![read_u32("Enter target qubit:")];
                 let control = vec![read_u32("Enter control qubit:")];
 
-                let op = HirCircuit::HirRep(
+                let op = HirCircuit::hir_rep(
                     gate,
                     target,
                     control,
@@ -232,7 +232,7 @@ for (i, op) in circuit.iter().enumerate() {
                 let target = vec![read_u32("Enter target qubit:")];
                 let theta = read_f64("Enter theta (radians):");
 
-                let op = HirCircuit::HirRep(
+                let op = HirCircuit::hir_rep(
                     gate,
                     target,
                     vec![],
@@ -246,7 +246,7 @@ for (i, op) in circuit.iter().enumerate() {
                 target.push(read_u32("Enter target qubit2:"));
                 let control = vec![read_u32("Enter control qubit:")];
 
-                let op = HirCircuit::HirRep(
+                let op = HirCircuit::hir_rep(
                     gate,
                     target,
                     control,
@@ -259,7 +259,7 @@ for (i, op) in circuit.iter().enumerate() {
                 let mut target = vec![read_u32("Enter target qubit1:")];
                 target.push(read_u32("Enter target qubit2:"));
 
-                let op = HirCircuit::HirRep(
+                let op = HirCircuit::hir_rep(
                     gate,
                     target,
                     vec![],
@@ -288,10 +288,10 @@ for (i, op) in circuit.iter().enumerate() {
             let x: isize = input.trim().parse().unwrap();
 
             if x != -1 {
-                let new_dm = densitymatrix::partial_trace(backend.get_state(), x as usize, n);
-                densitymatrix::print_dm(&new_dm);
+                let new_dm = DensityMatrix::partial_trace(backend.get_state(), x as usize, n);
+                DensityMatrix::print_dm(&new_dm);
             } else {
-                densitymatrix::print_dm(backend.get_state());
+                DensityMatrix::print_dm(backend.get_state());
             }
         }
 

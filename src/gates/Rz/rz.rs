@@ -1,32 +1,30 @@
 use crate::state_vector::statevector::StateVector;
 use num_complex::Complex;
+use rayon::prelude::*;
 
-pub fn rzgate(sv: &mut StateVector,result: &mut Vec<Complex<f64>>, target: usize, theta: f64) {
-    let n = sv.n;
-    let size = 1 << n;
+pub fn rzgate(sv: &mut StateVector, target: usize, theta: f64) {
+    assert!(
+        target < sv.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        sv.n
+    );
 
-    result.fill(Complex::new(0.0, 0.0));
-    let cos = (theta / 2.0).cos();
-    let sin = (theta / 2.0).sin();
+    let mask = 1usize << target;
+    let half_theta = theta * 0.5;
+    let phase0 = Complex::new(0.0, -half_theta).exp();
+    let phase1 = Complex::new(0.0, half_theta).exp();
 
-    for i in 0..size {
-        let amp = sv.amplitude[i];
+    sv.amplitude
+        .par_iter_mut()
+        .enumerate()
+        .for_each(|(index, amplitude)| {
+            let phase = if (index & mask) == 0 {
+                phase0
+            } else {
+                phase1
+            };
 
-        if amp == Complex::new(0.0, 0.0) {
-            continue;
-        }
-
-        let bit = (i >> target) & 1;
-        let same = i;
-        let flipped = i ^ (1 << target);
-
-        if bit == 0 {
-            
-            result[same] += amp * Complex::new(cos, -sin);
-        } else {
-           
-            result[flipped] += amp * Complex::new(cos, sin);
-        }
-    }
-    std::mem::swap(&mut sv.amplitude, result);
+            *amplitude *= phase;
+        });
 }

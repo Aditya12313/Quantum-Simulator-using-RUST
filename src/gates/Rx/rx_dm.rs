@@ -1,61 +1,128 @@
-use crate::density_matrix::density_matrix::*;
+use crate::density_matrix::density_matrix::DensityMatrix;
 use num_complex::Complex;
+use rayon::prelude::*;
 
-pub fn rxgate(dm: &mut densitymatrix,result: &mut Vec<Complex<f64>>, target: usize, theta: f64) {
-    let size=dm.data.len();
-    let n=(size as f64).sqrt() as usize;
-    let cos = (theta / 2.0).cos();
-    let sin = (theta / 2.0).sin();
-     result.fill(Complex::new(0.0, 0.0));
-    
-    for i in 0..size {
-        let amp = dm.data[i];
+pub fn rxgate(
+    dm: &mut DensityMatrix,
+    scratch: &mut Vec<Complex<f64>>,
+    target: usize,
+    theta: f64,
+) {
+    assert!(
+        target < dm.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        dm.n
+    );
 
-        if amp == Complex::new(0.0, 0.0) {
-            continue;
-        }
-        let row=i/n;
-        let col=i%n;
-        let row_bit = (row >> target) & 1;
-        let col_bit = (col>>target) & 1;
-        
-        let row_flipped = row ^ (1 << target);
-        let col_flipped = col ^ (1 << target);
-        if row_bit == 0 && col_bit==0{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(cos,0.0),Complex::new(0.0,-sin)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(cos,0.0),Complex::new(0.0,-sin)];
-            result[row*n+col]+=amp*row_coeff[0]*col_coeff[0];
-            result[row_flipped*n+col]+=amp*row_coeff[1]*col_coeff[0];
-            result[row*n+col_flipped]+=amp*row_coeff[0]*col_coeff[1];
-            result[row_flipped*n+col_flipped]+=amp*row_coeff[1]*col_coeff[1];
-        } 
-        else  if row_bit == 0 && col_bit==1{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(cos,0.0),Complex::new(0.0,-sin)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(0.0,-sin),Complex::new(cos,0.0)];
-            result[row*n+col]+=amp*row_coeff[0]*col_coeff[0];
-            result[row_flipped*n+col]+=amp*row_coeff[1]*col_coeff[0];
-            result[row*n+col_flipped]+=amp*row_coeff[0]*col_coeff[1];
-            result[row_flipped*n+col_flipped]+=amp*row_coeff[1]*col_coeff[1];
-            
-        } 
-        else  if row_bit == 1 && col_bit==0{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(0.0,-sin),Complex::new(cos,0.0)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(cos,0.0),Complex::new(0.0,-sin)];
-            result[row*n+col]+=amp*row_coeff[0]*col_coeff[0];
-            result[row_flipped*n+col]+=amp*row_coeff[1]*col_coeff[0];
-            result[row*n+col_flipped]+=amp*row_coeff[0]*col_coeff[1];
-            result[row_flipped*n+col_flipped]+=amp*row_coeff[1]*col_coeff[1];
-            
-        } 
-        else if row_bit == 1 && col_bit==1{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(0.0,-sin),Complex::new(cos,0.0)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(0.0,-sin),Complex::new(cos,0.0)];
-            result[row*n+col]+=amp*row_coeff[0]*col_coeff[0];
-            result[row_flipped*n+col]+=amp*row_coeff[1]*col_coeff[0];
-            result[row*n+col_flipped]+=amp*row_coeff[0]*col_coeff[1];
-            result[row_flipped*n+col_flipped]+=amp*row_coeff[1]*col_coeff[1];
-           
-        } 
-    }
-    std::mem::swap(&mut dm.data, result);
+    let dimension = 1usize
+        .checked_shl(dm.n as u32)
+        .expect("Density matrix dimension overflow");
+
+    let mask = 1usize << target;
+
+    assert_eq!(
+        dm.data.len(),
+        dimension * dimension,
+        "Density matrix size does not match number of qubits"
+    );
+
+    assert_eq!(
+        scratch.len(),
+        dm.data.len(),
+        "Scratch buffer size does not match density matrix size"
+    );
+
+    let c = (theta * 0.5).cos();
+    let s = (theta * 0.5).sin();
+
+    let c2 = c * c;
+    let s2 = s * s;
+    let cs = c * s;
+
+    let i_cs = Complex::new(0.0, cs);
+
+    /*
+     * RX(theta) =
+     *
+     * [ c    -i*s ]
+     * [ -i*s  c  ]
+     *
+     * rho' = RX rho RX†
+     *
+     * Each output row can be calculated independently.
+     *
+     * dm.data  -> read-only input
+     * scratch  -> output
+     */
+
+    scratch
+        .par_chunks_mut(dimension)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            let row0 = row & !mask;
+            let row1 = row0 | mask;
+
+            let input_row0 = row0 * dimension;
+            let input_row1 = row1 * dimension;
+
+            let row_bit = (row & mask) != 0;
+
+            for col in 0..dimension {
+                let col0 = col & !mask;
+                let col1 = col0 | mask;
+
+                let rho00 = dm.data[input_row0 + col0];
+                let rho01 = dm.data[input_row0 + col1];
+                let rho10 = dm.data[input_row1 + col0];
+                let rho11 = dm.data[input_row1 + col1];
+
+                let col_bit = (col & mask) != 0;
+
+                let value = match (row_bit, col_bit) {
+                    /*
+                     * rho'00
+                     */
+                    (false, false) => {
+                        rho00 * c2
+                            + rho11 * s2
+                            + (rho01 - rho10) * i_cs
+                    }
+
+                    /*
+                     * rho'01
+                     */
+                    (false, true) => {
+                        rho01 * c2
+                            + rho10 * s2
+                            + (rho00 - rho11) * i_cs
+                    }
+
+                    /*
+                     * rho'10
+                     */
+                    (true, false) => {
+                        rho10 * c2
+                            + rho01 * s2
+                            + (rho11 - rho00) * i_cs
+                    }
+
+                    /*
+                     * rho'11
+                     */
+                    (true, true) => {
+                        rho11 * c2
+                            + rho00 * s2
+                            + (rho10 - rho01) * i_cs
+                    }
+                };
+
+                output_row[col] = value;
+            }
+        });
+
+    /*
+     * Make the newly computed density matrix active.
+     */
+    std::mem::swap(&mut dm.data, scratch);
 }

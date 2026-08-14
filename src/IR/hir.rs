@@ -37,7 +37,7 @@ pub struct HirMeasure {
 }
 
 impl HirCircuit {
-   pub fn HirRep(
+   pub fn hir_rep(
     gate: GateKind,
     t: Vec<usize>,
     c: Vec<usize>,

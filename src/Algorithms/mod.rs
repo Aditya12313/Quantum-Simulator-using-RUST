@@ -1,3 +1,2 @@
-// pub mod teleportation;
-// pub mod grover;
-// pub mod imagedetection;
+pub mod teleportation;
+pub mod grover;

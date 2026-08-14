@@ -1,23 +1,68 @@
-use crate::density_matrix::density_matrix::*;
+use crate::density_matrix::density_matrix::DensityMatrix;
 use num_complex::Complex;
+use rayon::prelude::*;
 
-pub fn xgate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, target:usize){
-    let size=dm.data.len();
-    let n=(size as f64).sqrt() as usize;
-    result.fill(Complex::new(0.0, 0.0));
-    
-    for i in 0..size {
-        let amp = dm.data[i];
+pub fn xgate(
+    dm: &mut DensityMatrix,
+    scratch: &mut Vec<Complex<f64>>,
+    target: usize,
+) {
+    assert!(
+        target < dm.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        dm.n
+    );
 
-        if amp == Complex::new(0.0, 0.0) {
-            continue;
-        }
-        let row=i/n;
-        let col=i%n;
-         let new_row = row ^ (1 << target);
-        let new_col = col ^ (1 << target);
+    let dimension = 1usize
+        .checked_shl(dm.n as u32)
+        .expect("Density matrix dimension overflow");
 
-        result[new_row * n + new_col] += amp;
-    }
-    std::mem::swap(&mut dm.data, result);
+    assert_eq!(
+        dm.data.len(),
+        dimension * dimension,
+        "Density matrix size does not match number of qubits"
+    );
+
+    assert_eq!(
+        scratch.len(),
+        dm.data.len(),
+        "Scratch buffer size does not match density matrix size"
+    );
+
+    let mask = 1usize << target;
+
+    /*
+     * X rho X†
+     *
+     * X is self-inverse, so:
+     *
+     *     rho'[row, col]
+     *         = rho[row ^ mask, col ^ mask]
+     *
+     * Each output row is independent.
+     *
+     * dm.data -> input
+     * scratch -> output
+     */
+
+    scratch
+        .par_chunks_mut(dimension)
+        .enumerate()
+        .for_each(|(row, output_row)| {
+            let input_row = row ^ mask;
+            let input_start = input_row * dimension;
+
+            for col in 0..dimension {
+                let input_col = col ^ mask;
+
+                output_row[col] =
+                    dm.data[input_start + input_col];
+            }
+        });
+
+    /*
+     * Make the transformed density matrix active.
+     */
+    std::mem::swap(&mut dm.data, scratch);
 }
