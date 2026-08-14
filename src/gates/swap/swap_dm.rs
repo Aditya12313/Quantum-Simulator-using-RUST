@@ -1,7 +1,7 @@
 use crate::density_matrix::density_matrix::*;
 use num_complex::Complex;
 
-pub fn swap_gate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, target: &[usize]) {
+pub fn swap_gate(dm: &mut DensityMatrix, result: &mut Vec<Complex<f64>>, target: &[usize]) {
     let size = dm.data.len();
     let n = (size as f64).sqrt() as usize;
 

@@ -1,5 +1,3 @@
-//  Include Diagnosis
-use crate::representation::index_to_bin;
 use num_complex::Complex;
 use crate::gates::cnot::cnot::cnotgate;
 use crate::gates::cswap::cswap::cswap_gate;
@@ -73,8 +71,8 @@ impl QuantumState for StateVector{
     fn apply_x(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
         xgate(self,scratch,target);
     }
-    fn apply_z(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
-        zgate(self,scratch,target);
+    fn apply_z(&mut self,target:usize){
+        zgate(self,target);
     }
     fn apply_y(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
         ygate(self,scratch,target);
@@ -85,8 +83,8 @@ impl QuantumState for StateVector{
     fn apply_ry(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
         rygate(self,scratch,target,theta);
     }
-    fn apply_rz(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
-        rzgate(self,scratch,target,theta);
+    fn apply_rz(&mut self,target:usize,theta:f64){
+        rzgate(self,target,theta);
     }
     fn apply_cnot(&mut self,controls: &[usize],scratch: &mut Vec<Complex<f64>>,target:usize){
         cnotgate(self,controls,scratch,target);

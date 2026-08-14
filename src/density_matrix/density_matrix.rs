@@ -14,11 +14,11 @@ use crate::gates::s::s_dm::sgate;
 use crate::gates::t::t_dm::tgate;
 use crate::gates::swap::swap_dm::swap_gate;
 use crate::backend::backend::*;
-pub struct densitymatrix {
+pub struct DensityMatrix {
     pub n: usize,
     pub data: Vec<Complex<f64>>,
 }
-impl densitymatrix {
+impl DensityMatrix {
     fn to_fixed_binary(a: u32, b: usize) -> String {
         format!("{:0width$b}", a, width = b)
     }
@@ -50,7 +50,7 @@ impl densitymatrix {
         }
         Self{n, data:dm}
     }
-    pub fn partial_trace(dm: &densitymatrix, x: usize, q: usize) -> densitymatrix {
+    pub fn partial_trace(dm: &DensityMatrix, x: usize, q: usize) -> DensityMatrix {
         let n = dm.data.len() >> 2;
         let mut new_dm = vec![Complex::new(0.0, 0.0); n];
         let dmsize = dm.data.len();
@@ -100,14 +100,14 @@ impl densitymatrix {
 
             new_dm[idx]=dm.data[i1]+dm.data[i2];
         }
-        return densitymatrix{n:n, data:new_dm};
+        return DensityMatrix{n:n, data:new_dm};
     }
-    pub fn print_dm(dm:&densitymatrix){
+    pub fn print_dm(dm:&DensityMatrix){
         let n=dm.data.len();
         let plen=(n as f64).sqrt() as usize;
         let mut i=0;
         while i<n{
-            for j in 0..plen{
+            for _ in 0..plen{
                 print!("{:.6}   ",dm.data[i]);
                 i+=1;
             }
@@ -115,15 +115,15 @@ impl densitymatrix {
         }
     }
 }
-impl QuantumState for densitymatrix{
+impl QuantumState for DensityMatrix{
     fn apply_h(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
         hgate(self,scratch,target);
     }
     fn apply_x(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
         xgate(self,scratch,target);
     }
-    fn apply_z(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
-        zgate(self,scratch,target);
+     fn apply_z(&mut self,target:usize){
+        zgate(self,target);
     }
     fn apply_y(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize){
         ygate(self,scratch,target);
@@ -134,8 +134,8 @@ impl QuantumState for densitymatrix{
     fn apply_ry(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
         rygate(self,scratch,target,theta);
     }
-    fn apply_rz(&mut self,scratch: &mut Vec<Complex<f64>>,target:usize,theta:f64){
-        rzgate(self,scratch,target,theta);
+    fn apply_rz(&mut self,target:usize,theta:f64){
+        rzgate(self,target,theta);
     }
     fn apply_cnot(&mut self,controls: &[usize],scratch: &mut Vec<Complex<f64>>,target:usize){
         cnotgate(self,controls,scratch,target);

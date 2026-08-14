@@ -1,24 +1,44 @@
-use crate::density_matrix::density_matrix::*;
-use num_complex::Complex;
+use crate::density_matrix::density_matrix::DensityMatrix;
+use rayon::prelude::*;
 
-pub fn zgate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, target:usize){
-    let size=dm.data.len();
-    let n=(size as f64).sqrt() as usize;
-    result.fill(Complex::new(0.0, 0.0));
-    
-    for i in 0..size {
-        let amp = dm.data[i];
+pub fn zgate(dm: &mut DensityMatrix, target: usize) {
+    assert!(
+        target < dm.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        dm.n
+    );
 
-        if amp == Complex::new(0.0, 0.0) {
-            continue;
-        }
-        let row=i/n;
-        let col=i%n;
-        let row_bit = (row >> target) & 1;
-        let col_bit = (col>>target) & 1;
-      let row_phase = if row_bit == 0 { 1.0 } else { -1.0 };
-      let col_phase = if col_bit == 0 { 1.0 } else { -1.0 };
-      result[row*n+col] += amp*row_phase*col_phase
-    }
-    std::mem::swap(&mut dm.data, result);
+    let dimension = 1usize << dm.n;
+    let mask = 1usize << target;
+
+    /*
+     * Z rho Z†
+     *
+     * Z is diagonal:
+     *
+     * |0> ->  |0>
+     * |1> -> -|1>
+     *
+     * Therefore:
+     *
+     * rho[row, col] -> phase(row) * phase(col) * rho[row, col]
+     *
+     * No second matrix is required.
+     */
+
+    dm.data
+        .par_chunks_mut(dimension)
+        .enumerate()
+        .for_each(|(row, row_data)| {
+            let row_bit = (row & mask) != 0;
+
+            for col in 0..dimension {
+                let col_bit = (col & mask) != 0;
+
+                if row_bit ^ col_bit {
+                    row_data[col] = -row_data[col];
+                }
+            }
+        });
 }

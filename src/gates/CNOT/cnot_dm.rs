@@ -1,45 +1,115 @@
-use crate::density_matrix::density_matrix::*;
+use crate::density_matrix::density_matrix::DensityMatrix;
 use num_complex::Complex;
+use rayon::prelude::*;
 
-pub fn cnotgate(dm: &mut densitymatrix,control:&[usize],  result: &mut Vec<Complex<f64>>,target: usize) {
-    let size=dm.data.len();
-    let n=(size as f64).sqrt() as usize;
-    let mut all_one = true;
+pub fn cnotgate(
+    dm: &mut DensityMatrix,
+    controls: &[usize],
+    scratch: &mut Vec<Complex<f64>>,
+    target: usize,
+) {
+    assert!(
+        target < dm.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        dm.n
+    );
 
-       
-    result.fill(Complex::new(0.0, 0.0));
-    
-    for i in 0..size {
-        let amp = dm.data[i];
-        let row=i/n;
-        let col=i%n;
-        let mut row_all_one = true;
-        let mut col_all_one = true;
+    assert!(
+        !controls.is_empty(),
+        "CNOT requires at least one control qubit"
+    );
 
-            for &c in control {
-                if ((row >> c) & 1) == 0 {
-                    row_all_one = false;
-                }
+    for &control in controls {
+        assert!(
+            control < dm.n,
+            "Control qubit {} is out of range for {} qubits",
+            control,
+            dm.n
+        );
 
-                if ((col >> c) & 1) == 0 {
-                    col_all_one = false;
-                }
-            }
-          
-            if amp == Complex::new(0.0, 0.0) {
-            continue;
-            }
-       let mut new_row = row;
-        let mut new_col = col;
-
-        if row_all_one {
-            new_row ^= 1 << target;
-        }
-
-        if col_all_one {
-            new_col ^= 1 << target;
-        }
-        result[new_row * n + new_col] += amp;
+        assert!(
+            control != target,
+            "Control qubit {} cannot be the target qubit",
+            control
+        );
     }
-    std::mem::swap(&mut dm.data, result);
+
+    let dimension = 1usize
+        .checked_shl(dm.n as u32)
+        .expect("Density matrix dimension overflow");
+
+    let mask = 1usize << target;
+
+    assert_eq!(
+        dm.data.len(),
+        dimension * dimension,
+        "Density matrix size does not match number of qubits"
+    );
+
+    assert_eq!(
+        scratch.len(),
+        dm.data.len(),
+        "Scratch buffer size does not match density matrix size"
+    );
+
+    /*
+     * CNOT is a permutation:
+     *
+     * rho' = U rho U†
+     *
+     * Since CNOT is self-inverse:
+     *
+     * source_row = CNOT(row)
+     * source_col = CNOT(col)
+     *
+     * Therefore every output element has exactly
+     * one source element.
+     */
+
+    scratch
+        .par_chunks_mut(dimension)
+        .enumerate()
+        .for_each(|(row, result_row)| {
+            /*
+             * Determine whether all controls are active
+             * for this row.
+             */
+            let row_controls_active = controls
+                .iter()
+                .all(|&control| (row & (1usize << control)) != 0);
+
+            let source_row = if row_controls_active {
+                row ^ mask
+            } else {
+                row
+            };
+
+            let source_start = source_row * dimension;
+
+            for col in 0..dimension {
+                /*
+                 * Determine whether all controls are active
+                 * for this column.
+                 */
+                let col_controls_active = controls
+                    .iter()
+                    .all(|&control| (col & (1usize << control)) != 0);
+
+                let source_col = if col_controls_active {
+                    col ^ mask
+                } else {
+                    col
+                };
+
+                result_row[col] = dm.data[source_start + source_col];
+            }
+        });
+
+    /*
+     * New density matrix becomes active state.
+     *
+     * Scratch is retained and reused by the next gate.
+     */
+    std::mem::swap(&mut dm.data, scratch);
 }

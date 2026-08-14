@@ -1,48 +1,87 @@
-use crate::density_matrix::density_matrix::*;
+use crate::density_matrix::density_matrix::DensityMatrix;
 use num_complex::Complex;
+use rayon::prelude::*;
 
-pub fn ygate(dm: &mut densitymatrix, result: &mut Vec<Complex<f64>>, target:usize){
-    let size=dm.data.len();
-    let n=(size as f64).sqrt() as usize;
-    result.fill(Complex::new(0.0, 0.0));
-    
-    for i in 0..size {
-        let amp = dm.data[i];
+pub fn ygate(
+    dm: &mut DensityMatrix,
+    scratch: &mut Vec<Complex<f64>>,
+    target: usize,
+) {
+    assert!(
+        target < dm.n,
+        "Target qubit {} is out of range for {} qubits",
+        target,
+        dm.n
+    );
 
-        if amp == Complex::new(0.0, 0.0) {
-            continue;
-        }
-        let row=i/n;
-        let col=i%n;
-        let row_bit = (row >> target) & 1;
-        let col_bit = (col>>target) & 1;
-        
-        let row_flipped = row ^ (1 << target);
-        let col_flipped = col ^ (1 << target);
-        if row_bit == 0 && col_bit==0{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(0.0,0.0),Complex::new(0.0,1.0)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(0.0,0.0),Complex::new(0.0,-1.0)];
-            result[row_flipped*n+col_flipped]+=amp*row_coeff[1]*col_coeff[1];  
-        } 
-        else  if row_bit == 0 && col_bit==1{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(0.0,0.0),Complex::new(0.0,1.0)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(0.0,1.0),Complex::new(0.0,0.0)];
-         
-            result[row_flipped*n+col]+=amp*row_coeff[1]*col_coeff[0];
-            
-        } 
-        else  if row_bit == 1 && col_bit==0{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(0.0,-1.0),Complex::new(0.0,0.0)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(0.0,0.0),Complex::new(0.0,-1.0)];
-            result[row*n+col_flipped]+=amp*row_coeff[0]*col_coeff[1];
-            
-        } 
-        else if row_bit == 1 && col_bit==1{
-            let row_coeff:[Complex<f64>; 2]=[Complex::new(0.0,-1.0),Complex::new(0.0,0.0)];
-            let col_coeff:[Complex<f64>; 2]=[Complex::new(0.0,1.0),Complex::new(0.0,0.0)];
-            result[row*n+col]+=amp*row_coeff[0]*col_coeff[0];
-           
-        } 
-    }
-    std::mem::swap(&mut dm.data, result);
+    let dimension = 1usize
+        .checked_shl(dm.n as u32)
+        .expect("Density matrix dimension overflow");
+
+    let mask = 1usize << target;
+
+    assert_eq!(
+        dm.data.len(),
+        dimension * dimension,
+        "Density matrix size does not match number of qubits"
+    );
+
+    assert_eq!(
+        scratch.len(),
+        dimension * dimension,
+        "Scratch buffer size does not match density matrix"
+    );
+
+    /*
+     * rho' = Y rho Y†
+     *
+     * Y =
+     *
+     *     [ 0  -i ]
+     *     [ i   0 ]
+     *
+     * Y† = Y
+     *
+     * For every output element:
+     *
+     *     rho'[row, col]
+     *
+     * the corresponding input element is:
+     *
+     *     rho[row ^ mask, col ^ mask]
+     *
+     * The phase is:
+     *
+     *     +1  if row_bit == col_bit
+     *     -1  otherwise
+     *
+     * Every output row is independent.
+     */
+
+    dm.data
+        .par_chunks(dimension)
+        .zip(scratch.par_chunks_mut(dimension))
+        .enumerate()
+        .for_each(|(row, (_input_row, output_row))| {
+            let input_row_index = row ^ mask;
+
+            let row_bit = (row >> target) & 1;
+
+            for col in 0..dimension {
+                let input_col = col ^ mask;
+
+                let col_bit = (col >> target) & 1;
+
+                let sign = if row_bit == col_bit {
+                    1.0
+                } else {
+                    -1.0
+                };
+
+                output_row[col] =
+                    dm.data[input_row_index * dimension + input_col] * sign;
+            }
+        });
+
+    std::mem::swap(&mut dm.data, scratch);
 }
