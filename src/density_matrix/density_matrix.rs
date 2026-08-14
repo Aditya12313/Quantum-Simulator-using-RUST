@@ -1,6 +1,6 @@
 use crate::state_vector::statevector::*;
 use num_complex::Complex;
-use crate::gates::h::h_dm::hgate;
+use crate::gates::H::h_dm::hgate;
 use crate::gates::rx::rx_dm::rxgate;
 use crate::gates::ry::ry_dm::rygate;
 use crate::gates::rz::rz_dm::rzgate;
