@@ -79,11 +79,7 @@ pub fn cnotgate(
                 .iter()
                 .all(|&control| (row & (1usize << control)) != 0);
 
-            let source_row = if row_controls_active {
-                row ^ mask
-            } else {
-                row
-            };
+            let source_row = if row_controls_active { row ^ mask } else { row };
 
             let source_start = source_row * dimension;
 
@@ -96,11 +92,7 @@ pub fn cnotgate(
                     .iter()
                     .all(|&control| (col & (1usize << control)) != 0);
 
-                let source_col = if col_controls_active {
-                    col ^ mask
-                } else {
-                    col
-                };
+                let source_col = if col_controls_active { col ^ mask } else { col };
 
                 result_row[col] = dm.data[source_start + source_col];
             }
