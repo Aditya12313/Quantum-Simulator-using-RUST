@@ -1,121 +1,135 @@
 use crate::ir::hir::*;
 
-/// True for the single-qubit, self-inverse gates this pass knows how to cancel.
+/// Floating-point tolerance used for rotation cancellation.
+const ANGLE_EPS: f64 = 1e-12;
+
+/// Single-qubit self-inverse gates supported by the optimizer.
 #[inline]
-fn is_cancellable(kind: GateKind) -> bool {
+fn is_self_inverse(kind: GateKind) -> bool {
     matches!(kind, GateKind::H | GateKind::X | GateKind::Z)
 }
 
-pub fn passmanager(circuit: Vec<HirOp>, q: usize) -> Vec<HirOp> {
-    let mut rows: Vec<Vec<GateKind>> = vec![Vec::with_capacity(circuit.len()); q];
+/// Parameterized single-qubit rotation gates.
+#[inline]
+fn is_rotation(kind: GateKind) -> bool {
+    matches!(kind, GateKind::RX | GateKind::RY | GateKind::RZ)
+}
 
-    //--------------------------------------------------------
-    // Build a per-qubit timeline of gates
-    //--------------------------------------------------------
-    for op in &circuit {
-        match op {
-            HirOp::Gate(g) => {
-                if g.controls.is_empty() && is_cancellable(g.kind) {
-                    rows[g.targets[0]].push(g.kind);
-                } else {
-                    for &t in &g.targets {
-                        rows[t].push(GateKind::I);
-                    }
-                    for &c in &g.controls {
-                        rows[c].push(GateKind::I);
-                    }
-                }
-            }
-            HirOp::Measure(_) => {}
-        }
+/// Normalize an angle to approximately [-PI, PI).
+#[inline]
+fn normalize_angle(angle: f64) -> f64 {
+    let mut a = angle % std::f64::consts::TAU;
+
+    if a >= std::f64::consts::PI {
+        a -= std::f64::consts::TAU;
     }
 
-    //--------------------------------------------------------
-    // Cancel adjacent runs of the same self-inverse gate on each qubit
-    //--------------------------------------------------------
-    for row in &mut rows {
-        let mut j = 0;
-
-        while j < row.len() {
-            if row[j] == GateKind::I || !is_cancellable(row[j]) {
-                j += 1;
-                continue;
-            }
-
-            let gate = row[j];
-            let start = j;
-            let mut count = 0;
-            let mut k = j;
-
-            while k < row.len() {
-                match row[k] {
-                    GateKind::I => k += 1,
-                    g if g == gate => {
-                        count += 1;
-                        k += 1;
-                    }
-                    _ => break,
-                }
-            }
-
-            // Odd count -> one gate survives; even count -> all cancel.
-            let keep_first = count % 2 == 1;
-            let mut kept = false;
-
-            for idx in start..k {
-                if row[idx] == gate {
-                    if keep_first && !kept {
-                        kept = true;
-                    } else {
-                        row[idx] = GateKind::I;
-                    }
-                }
-            }
-
-            j = k;
-        }
+    if a < -std::f64::consts::PI {
+        a += std::f64::consts::TAU;
     }
 
-    //--------------------------------------------------------
-    // Reconstruct the optimized circuit
-    //--------------------------------------------------------
-    let mut fin_circ: Vec<HirOp> = Vec::with_capacity(circuit.len());
-    let mut ptr = vec![0usize; q];
+    if a.abs() < ANGLE_EPS {
+        0.0
+    } else {
+        a
+    }
+}
 
-    for op in &circuit {
+/// Returns true if two gates operate on exactly the same qubit(s).
+#[inline]
+fn same_qubits(a: &HirGate, b: &HirGate) -> bool {
+    a.targets == b.targets && a.controls == b.controls
+}
+
+/// Optimize a quantum circuit.
+///
+/// Supported optimizations:
+///
+/// 1. H H -> I
+/// 2. X X -> I
+/// 3. Z Z -> I
+/// 4. RX(a) RX(b) -> RX(a+b)
+/// 5. RY(a) RY(b) -> RY(a+b)
+/// 6. RZ(a) RZ(b) -> RZ(a+b)
+/// 7. RX(a) RX(-a) -> I
+/// 8. RY(a) RY(-a) -> I
+/// 9. RZ(a) RZ(-a) -> I
+///
+pub fn passmanager(circuit: Vec<HirOp>, _q: usize) -> Vec<HirOp> {
+    let mut optimized: Vec<HirOp> = Vec::with_capacity(circuit.len());
+
+    for op in circuit {
         match op {
-            HirOp::Gate(g) => {
-                if g.controls.is_empty() && is_cancellable(g.kind) {
-                    let qubit = g.targets[0];
-
-                    if rows[qubit][ptr[qubit]] != GateKind::I {
-                        fin_circ.push(HirCircuit::hir_rep(
-                            g.kind,
-                            g.targets.clone(),
-                            vec![],
-                            vec![],
-                        ));
-                    }
-
-                    ptr[qubit] += 1;
-                } else {
-                    fin_circ.push(HirOp::Gate(g.clone()));
-
-                    for &t in &g.targets {
-                        ptr[t] += 1;
-                    }
-                    for &c in &g.controls {
-                        ptr[c] += 1;
-                    }
-                }
-            }
-
-            // Fixed: measurements were previously dropped here.
             HirOp::Measure(m) => {
-                fin_circ.push(HirOp::Measure(m.clone()));
+                // Measurement is a hard barrier.
+                optimized.push(HirOp::Measure(m));
+            }
+
+            HirOp::Gate(gate) => {
+                // --------------------------------------------------
+                // Try to optimize against the immediately preceding
+                // gate.
+                // --------------------------------------------------
+                if let Some(HirOp::Gate(previous)) = optimized.last_mut() {
+                    // --------------------------------------------------
+                    // Self-inverse cancellation:
+                    //
+                    // H H -> I
+                    // X X -> I
+                    // Z Z -> I
+                    // --------------------------------------------------
+                    if gate.controls.is_empty()
+                        && previous.controls.is_empty()
+                        && is_self_inverse(gate.kind)
+                        && gate.kind == previous.kind
+                        && same_qubits(previous, &gate)
+                    {
+                        optimized.pop();
+                        continue;
+                    }
+
+                    // --------------------------------------------------
+                    // Rotation fusion:
+                    //
+                    // RX(a) RX(b) -> RX(a+b)
+                    // RY(a) RY(b) -> RY(a+b)
+                    // RZ(a) RZ(b) -> RZ(a+b)
+                    // --------------------------------------------------
+                    if gate.controls.is_empty()
+                        && previous.controls.is_empty()
+                        && is_rotation(gate.kind)
+                        && gate.kind == previous.kind
+                        && same_qubits(previous, &gate)
+                    {
+                        if let (Some(prev_angle), Some(curr_angle)) =
+                            (previous.params.first(), gate.params.first())
+                        {
+                            let combined = normalize_angle(*prev_angle + *curr_angle);
+
+                            if combined.abs() < ANGLE_EPS {
+                                // RX(a) RX(-a) -> I
+                                // RY(a) RY(-a) -> I
+                                // RZ(a) RZ(-a) -> I
+                                optimized.pop();
+                            } else {
+                                // Replace the previous rotation with
+                                // the fused rotation.
+                                previous.params[0] = combined;
+                            }
+
+                            continue;
+                        }
+                    }
+                }
+
+                // --------------------------------------------------
+                // No optimization possible.
+                // Keep the original gate.
+                // --------------------------------------------------
+                optimized.push(HirOp::Gate(gate));
             }
         }
     }
 
-    fin_circ
+    optimized
 }
