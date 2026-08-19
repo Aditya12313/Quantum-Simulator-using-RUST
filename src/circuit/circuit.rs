@@ -6,7 +6,8 @@ use crate::backend::backend::Backend;
 use std::io;
 use num_complex::Complex;
 use crate::density_matrix::density_matrix::*;
-use crate::measurement::measurement::*;
+use crate::measurement::measurement_sv::measure_all_sv;
+use crate::measurement::measurement_dm::measure_all_dm;
 
 pub fn read_u32(prompt: &str) -> usize {
     let mut input = String::new();
@@ -168,6 +169,7 @@ for (i, op) in circuit.iter().enumerate() {
         let mut backend = Backend {
             state: statevector,
             scratch: vec![Complex::new(0.0,0.0); size],
+             classical: vec![],
         };
     execute(circuit, &mut backend);
        println!("\nFinal state:");
@@ -175,7 +177,7 @@ for (i, op) in circuit.iter().enumerate() {
     println!("|{:0width$b}> : {:.6}", i, amp, width=n);
     }
     
-        if option==1 {measure_all(backend.get_state());}
+        if option==1 {measure_all_sv(backend.get_state());}
         if option==2 {
             let sv=backend.get_state();
             let dm=DensityMatrix::pure_state(&sv);
@@ -273,7 +275,7 @@ for (i, op) in circuit.iter().enumerate() {
                 
     }
              let size = dm.data.len();
-                let mut backend = Backend {state: dm,  scratch: vec![Complex::new(0.0,0.0); size],};
+                let mut backend = Backend {state: dm,  scratch: vec![Complex::new(0.0,0.0); size], classical: vec![],};
                 circuit= passmanager(circuit,n);
                
 
@@ -290,8 +292,10 @@ for (i, op) in circuit.iter().enumerate() {
             if x != -1 {
                 let new_dm = DensityMatrix::partial_trace(backend.get_state(), x as usize, n);
                 DensityMatrix::print_dm(&new_dm);
+                measure_all_dm(&new_dm)
             } else {
                 DensityMatrix::print_dm(backend.get_state());
+                measure_all_dm(backend.get_state())
             }
         }
 

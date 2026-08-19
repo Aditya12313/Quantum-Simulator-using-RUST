@@ -1,163 +1,432 @@
-// use crate::gates::cnot::cnot::cnotgate;
-// use crate::gates::h::h::hgate;
-// use crate::gates::x::x::xgate;
-// use crate::measurement::measurement::{measure, measure_all};
-// use crate::representation::index_to_bin;
-// use crate::state_vector::statevector::StateVector;
-// use std::f64::consts::PI;
-// use std::io;
-// pub fn apply_diffusion(sv: &mut StateVector) {
-//     let n = sv.n;
+use quantum_sim::state_vector::statevector::*;
+use quantum_sim::execution::execution::execute;
+use quantum_sim::backend::backend::Backend;
+use quantum_sim::ir::hir::*;
+use std::io;
 
-//     // 1) H on all qubits
-//     for i in 0..n {
-//         hgate(sv, i);
-//     }
+fn read_usize(prompt: &str) -> usize {
+    let mut input = String::new();
 
-//     // 2) X on all qubits
-//     for i in 0..n {
-//         xgate(sv, i);
-//     }
+    println!("{}", prompt);
+    io::stdin()
+        .read_line(&mut input)
+        .expect("Failed to read input");
 
-//     // 3) H on last qubit
-//     let target = n - 1;
-//     hgate(sv, target);
+    input.trim().parse().expect("Invalid number")
+}
 
-//     // 4) MCX (controls = 0..n-2, target = n-1)
-//     let controls: Vec<usize> = (0..(n - 1)).collect();
-//     cnotgate(sv, &controls, target);
+fn read_string(prompt: &str) -> String {
+    let mut input = String::new();
 
-//     // 5) H on last qubit
-//     hgate(sv, target);
+    println!("{}", prompt);
+    io::stdin()
+        .read_line(&mut input)
+        .expect("Failed to read input");
 
-//     // 6) X on all qubits
-//     for i in 0..n {
-//         xgate(sv, i);
-//     }
+    input.trim().to_string()
+}
 
-//     // 7) H on all qubits
-//     for i in 0..n {
-//         hgate(sv, i);
-//     }
-// }
-// /// Grover Oracle (Qiskit-equivalent, little-endian)
-// pub fn apply_oracle(sv: &mut StateVector, target: &str) {
-//     let n = sv.n;
-//     let target_bits: Vec<char> = target.chars().collect();
+/*
+    Convert a Big Endian bitstring into the integer index
+    used by the simulator.
 
-//     // 1) Apply X where target bit = '0'
-//     // Qiskit: qc.x(i)
-//     for i in 0..n {
-//         if target_bits[i] == '0' {
-//             xgate(sv, i);
-//         }
-//     }
+    Example:
 
-//     // 2) H on last qubit (same as qc.h(n-1))
-//     let target_qubit = n - 1;
-//     hgate(sv, target_qubit);
+    "001" -> 1
+    "010" -> 2
+    "101" -> 5
+*/
+fn big_endian_to_index(state: &str) -> usize {
+    usize::from_str_radix(state, 2).expect("Invalid binary state")
+}
 
-//     // 3) MCX with controls = 0..n-2, target = n-1
-//     apply_mcx(sv, n);
 
-//     // 4) H again
-//     hgate(sv, target_qubit);
+/*
+    Add a single-qubit gate to the HIR circuit.
+*/
+fn add_single_gate(
+    circuit: &mut Vec<HirOp>,
+    gate: GateKind,
+    target: usize,
+) {
+    circuit.push(HirCircuit::hir_rep(
+        gate,
+        vec![target],
+        vec![],
+        vec![],
+    ));
+}
 
-//     // 5) Undo X
-//     for i in 0..n {
-//         if target_bits[i] == '0' {
-//             xgate(sv, i);
-//         }
-//     }
-// }
 
-// /// MCX using your generalized cnotgate (multi-control X)
-// fn apply_mcx(sv: &mut StateVector, n: usize) {
-//     let target = n - 1;
-//     let controls: Vec<usize> = (0..(n - 1)).collect();
+/*
+    Add a CX gate.
+*/
+fn add_cx(
+    circuit: &mut Vec<HirOp>,
+    control: usize,
+    target: usize,
+) {
+    circuit.push(HirCircuit::hir_rep(
+        GateKind::CX,
+        vec![target],
+        vec![control],
+        vec![],
+    ));
+}
 
-//     cnotgate(sv, &controls, target);
-// }
-// /// Compute theta = arcsin(sqrt(t / N))
-// /// where N = 2^n
-// pub fn compute_theta(n: usize, t: usize) -> f64 {
-//     let n_states = (1 << n) as f64; // N = 2^n
-//     let ratio = t as f64 / n_states;
 
-//     ratio.sqrt().asin()
-// }
+/*
+    Apply H to every qubit.
+*/
+fn apply_hadamards(
+    circuit: &mut Vec<HirOp>,
+    n: usize,
+) {
+    for q in 0..n {
+        add_single_gate(circuit, GateKind::H, q);
+    }
+}
 
-// /// Compute number of Grover iterations:
-// /// floor(pi / (4 * theta))
-// pub fn compute_iterations(n: usize, t: usize) -> usize {
-//     let theta = compute_theta(n, t);
 
-//     (PI / (4.0 * theta)).floor() as usize
-// }
-// /// Run Grover's Algorithm
-// fn grover(sv: &mut StateVector, targets: &Vec<String>) {
-//     let n = sv.n;
+/*
+    Phase oracle for a single target state.
 
-//     // Step 1: Superposition
-//     for i in 0..n {
-//         hgate(sv, i);
-//     }
+    For example target = 101.
 
-//     let m = targets.len();
-//     let k = compute_iterations(n, m);
+    We want:
 
-//     // Step 3: Grover loop
-//     for _ in 0..k {
-//         for t in targets {
-//             apply_oracle(sv, t);
-//         }
+        |101> -> -|101>
 
-//         apply_diffusion(sv);
-//     }
-// }
+    while leaving every other basis state unchanged.
 
-// pub fn run_grover() {
-//     let mut input = String::new();
-//     println!("Enter number of qubits:");
-//     io::stdin().read_line(&mut input).unwrap();
-//     let n: usize = input.trim().parse().unwrap_or(0);
-//     input.clear();
+    The implementation below uses X gates to convert the target
+    into an all-ones state and then applies a multi-controlled Z
+    using the available controlled gates.
 
-//     println!("Enter the target states (Big endian):");
-//     io::stdin().read_line(&mut input).unwrap();
+    For n=2:
+        H
+        CZ
+        H
 
-//     let targets: Vec<String> = input
-//         .trim()
-//         .split_whitespace()
-//         .map(|s| s.chars().rev().collect())
-//         .collect();
+    For n=3:
+        H(target)
+        CCX(...)
+        H(target)
+*/
+fn add_phase_oracle(
+    circuit: &mut Vec<HirOp>,
+    n: usize,
+    target_state: usize,
+) {
+    /*
+        First transform the target state into |111...1>.
 
-//     input.clear();
+        If target bit = 0, apply X.
+        If target bit = 1, do nothing.
+    */
 
-//     // Initialize |0...0>
-//     let mut sv = StateVector::new_zero(n);
+    for q in 0..n {
+        let bit = (target_state >> q) & 1;
 
-//     // Run Grover
-//     grover(&mut sv, &targets);
-//     // Step 4: Measurement
-//     let n = sv.n;
-//     let size = 1 << n;
+        if bit == 0 {
+            add_single_gate(circuit, GateKind::X, q);
+        }
+    }
 
-//     let shots = 1024; // or input
-//     let mut counts = vec![0usize; size];
+    if n == 1 {
+        /*
+            For one qubit, Z directly performs the phase flip.
+        */
+        add_single_gate(circuit, GateKind::Z, 0);
+    }
+    else if n == 2 {
+        /*
+            CZ applies -1 to |11>.
+        */
+        circuit.push(HirCircuit::hir_rep(
+            GateKind::CZ,
+            vec![1],
+            vec![0],
+            vec![],
+        ));
+    }
+    else if n == 3 {
+        /*
+            CCX with the target qubit surrounded by H:
 
-//     for _ in 0..shots {
-//         let res = measure(&sv);
-//         counts[res] += 1;
-//     }
-//     measure_all(&sv);
+                H(target)
+                CCX(control1, control2, target)
+                H(target)
 
-//     println!("\nMeasured probabilities:");
+            This implements a CCZ.
+        */
 
-//     for i in 0..size {
-//         if counts[i] > 0 {
-//             let prob = counts[i] as f64 / shots as f64;
-//             println!("|{}> : {:.5}", index_to_bin(i, n), prob);
-//         }
-//     }
-// }
+        add_single_gate(circuit, GateKind::H, 2);
+
+        circuit.push(HirCircuit::hir_rep(
+            GateKind::CX,
+            vec![2],
+            vec![0, 1],
+            vec![],
+        ));
+
+        add_single_gate(circuit, GateKind::H, 2);
+    }
+    else {
+        panic!(
+            "Current Grover oracle implementation supports up to 3 qubits"
+        );
+    }
+
+    /*
+        Undo the X transformations.
+    */
+
+    for q in 0..n {
+        let bit = (target_state >> q) & 1;
+
+        if bit == 0 {
+            add_single_gate(circuit, GateKind::X, q);
+        }
+    }
+}
+
+
+/*
+    Grover diffusion operator.
+
+        D = 2|s><s| - I
+
+    Implemented as:
+
+        H^n
+        X^n
+        phase flip |000...0>
+        X^n
+        H^n
+*/
+fn add_diffusion(
+    circuit: &mut Vec<HirOp>,
+    n: usize,
+) {
+    /*
+        H^n
+    */
+    apply_hadamards(circuit, n);
+
+    /*
+        X^n
+    */
+    for q in 0..n {
+        add_single_gate(circuit, GateKind::X, q);
+    }
+
+    /*
+        Phase flip |000...0>.
+
+        Convert |000> to |111> using X gates,
+        apply multi-controlled Z,
+        then undo X.
+    */
+
+    if n == 1 {
+        add_single_gate(circuit, GateKind::Z, 0);
+    }
+    else if n == 2 {
+        circuit.push(HirCircuit::hir_rep(
+            GateKind::CZ,
+            vec![1],
+            vec![0],
+            vec![],
+        ));
+    }
+    else if n == 3 {
+        add_single_gate(circuit, GateKind::H, 2);
+
+        circuit.push(HirCircuit::hir_rep(
+            GateKind::CX,
+            vec![2],
+            vec![0, 1],
+            vec![],
+        ));
+
+        add_single_gate(circuit, GateKind::H, 2);
+    }
+
+    /*
+        Undo X^n
+    */
+    for q in 0..n {
+        add_single_gate(circuit, GateKind::X, q);
+    }
+
+    /*
+        H^n
+    */
+    apply_hadamards(circuit, n);
+}
+
+
+pub fn grover() {
+
+    let n = read_usize("Enter number of qubits:");
+
+    /*
+        Example input:
+
+        101
+
+        Multiple targets can be added by separating them
+        with spaces:
+
+        001 101
+    */
+
+    let target_input =
+        read_string("Enter the target states (Big endian):");
+
+    let target_states: Vec<usize> = target_input
+        .split_whitespace()
+        .map(big_endian_to_index)
+        .collect();
+
+    /*
+        Validate target states.
+    */
+
+    for target in &target_states {
+        if *target >= (1usize << n) {
+            panic!("Target state does not fit in {} qubits", n);
+        }
+    }
+
+    println!("\nTarget states:");
+
+    for target in &target_states {
+        println!("{:0width$b}", target, width = n);
+    }
+
+    /*
+        Start in |000...0>
+    */
+
+    let state = StateVector::new_zero(n);
+
+    let mut circuit: Vec<HirOp> = Vec::new();
+
+    /*
+        ------------------------------------------------
+        INITIAL SUPERPOSITION
+        ------------------------------------------------
+
+        |000...0>
+              ↓ H^n
+        uniform superposition
+    */
+
+    apply_hadamards(&mut circuit, n);
+
+
+    /*
+        ------------------------------------------------
+        GROVER ITERATIONS
+        ------------------------------------------------
+
+        r ≈ π/4 sqrt(N/M)
+
+        N = 2^n
+        M = number of target states
+    */
+
+    let total_states = 1usize << n;
+    let num_targets = target_states.len();
+
+    let iterations =
+        ((std::f64::consts::PI / 4.0)
+            * ((total_states as f64 / num_targets as f64).sqrt()))
+        .round() as usize;
+
+    println!("\nNumber of Grover iterations: {}", iterations);
+
+    for _ in 0..iterations {
+
+        /*
+            Oracle
+        */
+
+        for target in &target_states {
+            add_phase_oracle(
+                &mut circuit,
+                n,
+                *target,
+            );
+        }
+
+        /*
+            Diffusion
+        */
+
+        add_diffusion(
+            &mut circuit,
+            n,
+        );
+    }
+
+    /*
+        Print HIR before execution.
+    */
+
+    println!("\nHIR Circuit:");
+
+    for (i, op) in circuit.iter().enumerate() {
+        println!("{}: {:?}", i, op);
+    }
+
+    /*
+        ------------------------------------------------
+        EXECUTION
+        ------------------------------------------------
+    */
+
+    let size = 1usize << n;
+
+    let mut backend = Backend {
+        state,
+        scratch: vec![
+            num_complex::Complex::new(0.0, 0.0);
+            size
+        ],
+    };
+
+    execute(
+        circuit,
+        &mut backend,
+    );
+
+    /*
+        ------------------------------------------------
+        FINAL STATE
+        ------------------------------------------------
+    */
+
+    println!("\nFinal state:");
+
+    for (index, amplitude) in
+        backend.get_state().amplitude.iter().enumerate()
+    {
+        if amplitude.norm() > 1e-10 {
+
+            println!(
+                "|{:0width$b}> : {:?}  probability = {:.6}",
+                index,
+                amplitude,
+                amplitude.norm_sqr(),
+                width = n
+            );
+        }
+    }
+}
+
+pub fn main(){
+    grover();
+}
