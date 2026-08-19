@@ -33,6 +33,7 @@ pub trait QuantumState {
 pub struct  Backend<T:QuantumState>{
    pub state:T,
    pub scratch: Vec<Complex<f64>>,
+   pub classical:Vec<usize>
 }
 
 impl <T: QuantumState> QuantumBackend for Backend<T>{
@@ -92,4 +93,18 @@ impl<T: QuantumState> Backend<T> {
     pub fn get_state_mut(&mut self) -> &mut T {
         &mut self.state
     }
+    pub fn set_classical_bit(
+    &mut self,
+    cbit: usize,
+    value: usize,
+) {
+    self.classical[cbit] = value;
+}
+
+pub fn get_classical_bit(
+    &self,
+    cbit: usize,
+) -> usize {
+    self.classical[cbit]
+}
 }

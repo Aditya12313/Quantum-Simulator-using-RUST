@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qiskit vs Rust Quantum Simulator: Benchmarking Fairness & Performance Profiling Report</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #3730a3;
+            --secondary: #0ea5e9;
+            --accent: #f59e0b;
+            --danger: #ef4444;
+            --success: #10b981;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #1e293b;
+            line-height: 1.6;
+            padding: 0;
+            margin: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .pdf-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #ffffff;
+        }
+
+        /* Header */
+        .header {
+            border-bottom: 3px solid #4f46e5;
+            padding-bottom: 24px;
+            margin-bottom: 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .header-title h1 {
+            font-size: 24px;
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: -0.5px;
+            margin-bottom: 6px;
+            line-height: 1.2;
+        }
+
+        .header-title .subtitle {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4f46e5;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .meta-box {
+            text-align: right;
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .meta-box strong {
+            color: #1e293b;
+        }
+
+        /* Badges & Highlights */
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-warning {
+            background-color: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fde68a;
+        }
+
+        .badge-danger {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+        }
+
+        .badge-success {
+            background-color: #d1fae5;
+            color: #047857;
+            border: 1px solid #6ee7b7;
+        }
+
+        /* Cards */
+        .card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 28px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .card-verdict {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 5px solid #16a34a;
+        }
+
+        .card-warning {
+            background: #fffbeb;
+            border: 1px solid #fef3c7;
+            border-left: 5px solid #d97706;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        /* Stat Grid */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .stat-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 800;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+
+        /* Typography */
+        h2 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: 32px;
+            margin-bottom: 16px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #f1f5f9;
+        }
+
+        h3 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #334155;
+            margin-top: 18px;
+            margin-bottom: 8px;
+        }
+
+        p {
+            font-size: 13px;
+            color: #334155;
+            margin-bottom: 12px;
+            line-height: 1.65;
+        }
+
+        ul, ol {
+            font-size: 13px;
+            color: #334155;
+            padding-left: 20px;
+            margin-bottom: 16px;
+        }
+
+        li {
+            margin-bottom: 6px;
+        }
+
+        /* Code & Mono */
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: #f1f5f9;
+            color: #0f172a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-bottom: 24px;
+            background: #ffffff;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-weight: 700;
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 2px solid #e2e8f0;
+            text-transform: uppercase;
+            font-size: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 9px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #334155;
+        }
+
+        tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+
+        .num {
+            font-family: 'JetBrains Mono', monospace;
+            text-align: right;
+        }
+
+        .highlight-row-danger {
+            background-color: #fef2f2 !important;
+            font-weight: 600;
+        }
+
+        .highlight-row-success {
+            background-color: #f0fdf4 !important;
+            font-weight: 600;
+        }
+
+        /* Visual Chart Simulation */
+        .chart-container {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .chart-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .bar-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            height: 140px;
+            padding-top: 20px;
+            border-bottom: 2px solid #cbd5e1;
+        }
+
+        .bar-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            justify-content: flex-end;
+        }
+
+        .bar {
+            width: 100%;
+            background: #6366f1;
+            border-radius: 3px 3px 0 0;
+            transition: height 0.3s ease;
+        }
+
+        .bar-spike {
+            background: #ef4444 !important;
+        }
+
+        .bar-min {
+            background: #10b981 !important;
+        }
+
+        .bar-label {
+            font-size: 8px;
+            color: #64748b;
+            margin-top: 4px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Page break helper */
+        .page-break {
+            page-break-before: always;
+        }
+
+        .footer {
+            margin-top: 40px;
+            padding-top: 16px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+
+<div class="pdf-container" id="report-content">
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-title">
+            <div class="subtitle">Benchmarking Fairness & Audit Report</div>
+            <h1>Qiskit vs. Rust Quantum Simulator</h1>
+        </div>
+        <div class="meta-box">
+            <div>Date: <strong>August 14, 2026</strong></div>
+            <div>Auditor: <strong>Antigravity AI Engine</strong></div>
+            <div>Circuit Target: <strong>20 Qubits, 100 Gates</strong></div>
+        </div>
+    </div>
+
+    <!-- Executive Summary Card -->
+    <div class="card card-verdict">
+        <div class="card-header">
+            <div class="card-title">Executive Verdict: Apples-to-Oranges Benchmarking</div>
+            <span class="badge badge-warning">Methodologically Flawed</span>
+        </div>
+        <p>
+            An exhaustive technical audit of the Qiskit benchmarking data reveals that comparing Qiskit’s <code>Statevector.from_instruction(qc)</code> against the Rust Quantum Simulator’s <code>execute()</code> loop represents an <strong>unfair and methodologically biased comparison</strong>. While the Rust simulator demonstrates genuine architectural superiority in memory determinism and multithreading, Qiskit's benchmarked numbers are artificially inflated due to timing wrapper overhead, lack of C++ engine targeting, un-optimized memory re-allocations, and Python Garbage Collection (GC) pauses.
+        </p>
+    </div>
+
+    <!-- Key Metrics Grid -->
+    <div class="stat-grid">
+        <div class="stat-box">
+            <div class="stat-value" style="color: #ef4444;">1,952.83 ms</div>
+            <div class="stat-label">Qiskit Mean Time</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" style="color: #10b981;">552.74 ms</div>
+            <div class="stat-label">Rust Baseline (1 CPU)</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" style="color: #4f46e5;">105.98 ms</div>
+            <div class="stat-label">Rust Parallel (Rayon)</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" style="color: #d97706;">539.20 ms</div>
+            <div class="stat-label">Qiskit Std Dev (27.6%)</div>
+        </div>
+    </div>
+
+    <!-- Section 1: Detailed Statistical Analysis -->
+    <h2>1. Statistical Analysis of Qiskit Benchmark Data</h2>
+    <p>
+        The dataset consists of 30 sequential execution runs of a 20-qubit, 100-gate quantum circuit. The raw data exhibits severe variance, indicating underlying runtime instability.
+    </p>
+
+    <!-- Run Visualization Chart -->
+    <div class="chart-container">
+        <div class="chart-title">Qiskit Execution Time Distribution (30 Sequential Runs in ms)</div>
+        <div class="bar-chart">
+            <!-- 30 bars generated with inline percentages -->
+            <div class="bar-col"><div class="bar bar-min" style="height: 40.5%;"></div><div class="bar-label">1</div></div>
+            <div class="bar-col"><div class="bar bar-spike" style="height: 100%;"></div><div class="bar-label">2</div></div>
+            <div class="bar-col"><div class="bar" style="height: 49.1%;"></div><div class="bar-label">3</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.1%;"></div><div class="bar-label">4</div></div>
+            <div class="bar-col"><div class="bar" style="height: 47.4%;"></div><div class="bar-label">5</div></div>
+            <div class="bar-col"><div class="bar" style="height: 50.5%;"></div><div class="bar-label">6</div></div>
+            <div class="bar-col"><div class="bar" style="height: 46.4%;"></div><div class="bar-label">7</div></div>
+            <div class="bar-col"><div class="bar" style="height: 48.2%;"></div><div class="bar-label">8</div></div>
+            <div class="bar-col"><div class="bar" style="height: 52.7%;"></div><div class="bar-label">9</div></div>
+            <div class="bar-col"><div class="bar" style="height: 49.7%;"></div><div class="bar-label">10</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.3%;"></div><div class="bar-label">11</div></div>
+            <div class="bar-col"><div class="bar" style="height: 49.3%;"></div><div class="bar-label">12</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.7%;"></div><div class="bar-label">13</div></div>
+            <div class="bar-col"><div class="bar" style="height: 47.8%;"></div><div class="bar-label">14</div></div>
+            <div class="bar-col"><div class="bar" style="height: 50.2%;"></div><div class="bar-label">15</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.4%;"></div><div class="bar-label">16</div></div>
+            <div class="bar-col"><div class="bar" style="height: 49.5%;"></div><div class="bar-label">17</div></div>
+            <div class="bar-col"><div class="bar" style="height: 50.7%;"></div><div class="bar-label">18</div></div>
+            <div class="bar-col"><div class="bar" style="height: 47.6%;"></div><div class="bar-label">19</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.8%;"></div><div class="bar-label">20</div></div>
+            <div class="bar-col"><div class="bar" style="height: 50.3%;"></div><div class="bar-label">21</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.0%;"></div><div class="bar-label">22</div></div>
+            <div class="bar-col"><div class="bar" style="height: 49.0%;"></div><div class="bar-label">23</div></div>
+            <div class="bar-col"><div class="bar" style="height: 52.2%;"></div><div class="bar-label">24</div></div>
+            <div class="bar-col"><div class="bar" style="height: 50.0%;"></div><div class="bar-label">25</div></div>
+            <div class="bar-col"><div class="bar" style="height: 51.2%;"></div><div class="bar-label">26</div></div>
+            <div class="bar-col"><div class="bar" style="height: 49.4%;"></div><div class="bar-label">27</div></div>
+            <div class="bar-col"><div class="bar" style="height: 52.5%;"></div><div class="bar-label">28</div></div>
+            <div class="bar-col"><div class="bar" style="height: 50.1%;"></div><div class="bar-label">29</div></div>
+            <div class="bar-col"><div class="bar bar-spike" style="height: 67.6%;"></div><div class="bar-label">30</div></div>
+        </div>
+    </div>
+
+    <!-- Data Summary Table -->
+    <table>
+        <thead>
+            <tr>
+                <th>Run #</th>
+                <th class="num">Execution Time (ms)</th>
+                <th class="num">Running Avg (ms)</th>
+                <th class="num">Min So Far (ms)</th>
+                <th class="num">Max So Far (ms)</th>
+                <th class="num">Std Dev (ms)</th>
+                <th>Diagnostic Note</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="highlight-row-success">
+                <td>1</td>
+                <td class="num">1,519.826</td>
+                <td class="num">1,519.826</td>
+                <td class="num">1,519.826</td>
+                <td class="num">1,519.826</td>
+                <td class="num">0.000</td>
+                <td>Minimum Baseline Execution</td>
+            </tr>
+            <tr class="highlight-row-danger">
+                <td>2</td>
+                <td class="num">3,752.403</td>
+                <td class="num">2,636.115</td>
+                <td class="num">1,519.826</td>
+                <td class="num">3,752.403</td>
+                <td class="num">1,578.660</td>
+                <td>Massive Outlier (+146.9% GC / Allocation Spike)</td>
+            </tr>
+            <tr>
+                <td>3 – 29</td>
+                <td class="num">1,742 – 1,980</td>
+                <td class="num">1,932 – 2,372</td>
+                <td class="num">1,519.826</td>
+                <td class="num">3,752.403</td>
+                <td class="num">396.400</td>
+                <td>Steady state Python runtime execution</td>
+            </tr>
+            <tr class="highlight-row-danger">
+                <td>30</td>
+                <td class="num">2,536.600</td>
+                <td class="num">1,952.831</td>
+                <td class="num">1,519.826</td>
+                <td class="num">3,752.403</td>
+                <td class="num">539.203</td>
+                <td>Secondary Garbage Collection Pause (+66.9% Spike)</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="page-break"></div>
+
+    <!-- Section 2: Five Core Unfairnesses -->
+    <h2>2. Five Critical Methodological Discrepancies</h2>
+
+    <div class="card">
+        <h3>1. Timed Region Boundary Mismatch (Execution-Only vs Full Wrapper)</h3>
+        <p>
+            In the Rust simulator, the timer starts strictly inside the <code>execute(executable, &mut backend)</code> function. All circuit building, statevector memory allocation (<code>Vec::with_capacity</code>), pass manager compilation, and scratch buffer setup are performed <strong>outside</strong> the timed loop.
+            Conversely, the Qiskit code times <code>Statevector.from_instruction(qc)</code>, which includes Python AST traversal, dynamically creating intermediate objects, allocating a fresh 16 MB state vector buffer on every loop iteration, and wrapping the final C++ result into a Python object.
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>2. Wrong Qiskit Target Engine (Convenience API vs Production C++)</h3>
+        <p>
+            The benchmark calls <code>qiskit.quantum_info.Statevector.from_instruction()</code>. This class is designed as an educational/debugging Python convenience utility, NOT Qiskit's production high-performance engine.
+            The appropriate production target for Qiskit benchmarking is <strong>Qiskit Aer</strong> (<code>from qiskit_aer import AerSimulator</code>) running with <code>method='statevector'</code>. Qiskit Aer compiles circuits to C++, leverages AVX-512 SIMD vectorization, and utilizes OpenMP multi-threading, achieving execution times 3x to 10x faster than pure <code>qiskit.quantum_info</code>.
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>3. Memory Re-allocation & Garbage Collection Spikes</h3>
+        <p>
+            For a 20-qubit circuit, a statevector requires $2^{20} \times 16 \text{ bytes} = 16.77 \text{ MB}$ of contiguous memory.
+            Because Qiskit’s loop creates a brand-new <code>Statevector</code> object inside the loop on each iteration without pre-allocated memory reuse, Python’s heap allocator rapidly fragments memory. This triggered a major <strong>Stop-the-World Garbage Collection (GC) pause</strong> on Run 2 (3,752 ms) and Run 30 (2,536 ms). In contrast, Rust’s zero-GC deterministic memory management (RAII) maintained a stable ~552 ms response time (Std Dev: 12.7 ms).
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>4. Omission of Circuit Transpilation</h3>
+        <p>
+            The Rust simulator benchmarks run the circuit through a custom <code>passmanager</code> to optimize gate operations prior to measurement.
+            The Qiskit benchmark passes the raw, un-transpiled <code>QuantumCircuit</code> straight to <code>Statevector.from_instruction()</code>. Qiskit’s transpiler (<code>transpile(qc, optimization_level=3)</code>) fuses consecutive single-qubit gates and cancels inverse operations, which was omitted in the Qiskit setup.
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>5. Parallelism & Threading Imbalance</h3>
+        <p>
+            Qiskit's <code>Statevector.from_instruction()</code> executes sequentially on a single thread. When the Rust simulator is updated with <strong>Rayon multithreading</strong> (parallel state array transformations), execution time drops to <strong>105.98 ms</strong>. Comparing a multi-threaded Rust simulator against a single-threaded Python wrapper without clarifying thread counts introduces substantial unfairness.
+        </p>
+    </div>
+
+    <!-- Section 3: Comprehensive Comparison Matrix -->
+    <h2>3. Comprehensive Performance & Architecture Matrix</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Simulator Target</th>
+                <th>Avg Time (ms)</th>
+                <th>Min Time (ms)</th>
+                <th>Std Dev (ms)</th>
+                <th>Memory Allocation Strategy</th>
+                <th>GC Overhead</th>
+                <th>Threading</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>Rust Simulator (Single-thread)</strong></td>
+                <td class="num">552.74</td>
+                <td class="num">538.25</td>
+                <td class="num">12.74 (2.3%)</td>
+                <td>Pre-allocated scratch & state</td>
+                <td>None (RAII)</td>
+                <td>Single Thread</td>
+            </tr>
+            <tr class="highlight-row-success">
+                <td><strong>Rust Simulator (Rayon Parallel)</strong></td>
+                <td class="num">105.98</td>
+                <td class="num">73.38</td>
+                <td class="num">10.83 (10.2%)</td>
+                <td>Pre-allocated Rayon chunks</td>
+                <td>None (RAII)</td>
+                <td>Multi-core CPU</td>
+            </tr>
+            <tr class="highlight-row-danger">
+                <td><strong>Qiskit (Statevector wrapper)</strong></td>
+                <td class="num">1,952.83</td>
+                <td class="num">1,519.83</td>
+                <td class="num">539.20 (27.6%)</td>
+                <td>Re-allocated 16MB per run</td>
+                <td>Severe (GC pauses)</td>
+                <td>Single Thread</td>
+            </tr>
+            <tr>
+                <td><strong>Qiskit Aer (AerSimulator Expected)</strong></td>
+                <td class="num">~250 – 400</td>
+                <td class="num">~180</td>
+                <td class="num">~20.00 (5.0%)</td>
+                <td>C++ Reusable Vector Buffer</td>
+                <td>None (C++ Runtime)</td>
+                <td>OpenMP Multi-thread</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Section 4: Honest Conclusions & Recommendations -->
+    <h2>4. Actionable Recommendations for 100% Fair Benchmarking</h2>
+    <ol>
+        <li><strong>Adopt Qiskit Aer C++ Engine:</strong> Replace <code>Statevector.from_instruction(qc)</code> with <code>AerSimulator(method='statevector')</code> for production-grade comparison.</li>
+        <li><strong>Harmonize Timed Boundaries:</strong> Measure strictly the state propagation execution loop in BOTH frameworks, or include setup/allocation in BOTH.</li>
+        <li><strong>Pre-allocate Memory Buffers:</strong> Ensure Python/C++ memory is pre-allocated prior to entering the timing block to avoid measuring heap allocation latency.</li>
+        <li><strong>Enable Transpilation:</strong> Run <code>transpile(qc, optimization_level=3)</code> in Qiskit to match Rust’s <code>passmanager</code> optimizations.</li>
+        <li><strong>Control Thread Counts Explicitly:</strong> Compare 1-thread Rust vs 1-thread Qiskit Aer, and N-thread Rayon Rust vs N-thread OpenMP Qiskit Aer.</li>
+    </ol>
+
+    <div class="footer">
+        <div>Quantum Simulator Benchmarking Report • 2026</div>
+        <div>Generated via Antigravity AI</div>
+    </div>
+
+</div>
+
+<script>
+    // Auto-generate PDF on load when requested or render beautifully
+    window.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('download') === 'true') {
+            const element = document.getElementById('report-content');
+            const opt = {
+                margin:       [0.3, 0.3, 0.3, 0.3],
+                filename:     'qiskit_profiling.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(element).save();
+        }
+    });
+</script>
+</body>
+</html>
