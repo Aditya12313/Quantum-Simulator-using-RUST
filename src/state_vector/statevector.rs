@@ -2,7 +2,7 @@ use num_complex::Complex;
 use crate::gates::cnot::cnot::cnotgate;
 use crate::gates::cswap::cswap::cswap_gate;
 use crate::gates::cz::cz::czgate;
-use crate::gates::H::h::hgate;
+use crate::gates::h::h::hgate;
 use crate::gates::rx::rx::rxgate;
 use crate::gates::ry::ry::rygate;
 use crate::gates::rz::rz::rzgate;
