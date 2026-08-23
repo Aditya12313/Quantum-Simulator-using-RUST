@@ -14,6 +14,7 @@ use crate::gates::s::s_dm::sgate;
 use crate::gates::t::t_dm::tgate;
 use crate::gates::swap::swap_dm::swap_gate;
 use crate::backend::backend::*;
+#[derive(Clone)]
 pub struct DensityMatrix {
     pub n: usize,
     pub data: Vec<Complex<f64>>,

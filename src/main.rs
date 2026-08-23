@@ -1,6 +1,6 @@
 use std::io::{self, Write};
-use std::path::Path;
 use std::process::Command;
+use std::path::Path;
 
 use quantum_sim::circuit::circuit::circuit_builder;
 
@@ -65,7 +65,8 @@ fn run_rust_file() {
     let project_root = Path::new(env!("CARGO_MANIFEST_DIR"));
 
     // Automatically look inside src/algorithms
-    let source_path = project_root.join(&filename);
+    let source_path = project_root
+        .join(&filename);
 
     println!();
     println!("Running Rust implementation: {}", filename);
@@ -104,7 +105,10 @@ fn run_rust_file() {
     }
 
     // target/debug/deps
-    let deps_dir = project_root.join("target").join("debug").join("deps");
+    let deps_dir = project_root
+        .join("target")
+        .join("debug")
+        .join("deps");
 
     // Find quantum_sim library
     let mut quantum_lib = None;
@@ -116,7 +120,9 @@ fn run_rust_file() {
             if let Some(name) = path.file_name() {
                 let name = name.to_string_lossy();
 
-                if name.starts_with("libquantum_sim") && name.ends_with(".rlib") {
+                if name.starts_with("libquantum_sim")
+                    && name.ends_with(".rlib")
+                {
                     quantum_lib = Some(path);
                     break;
                 }
@@ -151,57 +157,72 @@ fn run_rust_file() {
 
     // Link quantum_sim
     rustc.arg("--extern");
-    rustc.arg(format!("quantum_sim={}", quantum_lib.to_string_lossy()));
+    rustc.arg(format!(
+        "quantum_sim={}",
+        quantum_lib.to_string_lossy()
+    ));
 
     // Find Rayon
     // Find Rayon
-    let mut rayon_lib = None;
+let mut rayon_lib = None;
 
-    if let Ok(entries) = std::fs::read_dir(&deps_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
+if let Ok(entries) = std::fs::read_dir(&deps_dir) {
+    for entry in entries.flatten() {
+        let path = entry.path();
 
-            if let Some(name) = path.file_name() {
-                let name = name.to_string_lossy();
+        if let Some(name) = path.file_name() {
+            let name = name.to_string_lossy();
 
-                if name.starts_with("librayon-") && name.ends_with(".rlib") {
-                    rayon_lib = Some(path);
-                    break;
-                }
+            if name.starts_with("librayon-")
+                && name.ends_with(".rlib")
+            {
+                rayon_lib = Some(path);
+                break;
             }
         }
     }
+}
 
-    if let Some(path) = rayon_lib {
-        rustc.arg("--extern");
-        rustc.arg(format!("rayon={}", path.to_string_lossy()));
-    }
+if let Some(path) = rayon_lib {
+    rustc.arg("--extern");
+    rustc.arg(format!(
+        "rayon={}",
+        path.to_string_lossy()
+    ));
+}
 
-    // Find num_complex
-    let mut num_complex_lib = None;
 
-    if let Ok(entries) = std::fs::read_dir(&deps_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
+// Find num_complex
+let mut num_complex_lib = None;
 
-            if let Some(name) = path.file_name() {
-                let name = name.to_string_lossy();
+if let Ok(entries) = std::fs::read_dir(&deps_dir) {
+    for entry in entries.flatten() {
+        let path = entry.path();
 
-                if name.starts_with("libnum_complex-") && name.ends_with(".rlib") {
-                    num_complex_lib = Some(path);
-                    break;
-                }
+        if let Some(name) = path.file_name() {
+            let name = name.to_string_lossy();
+
+            if name.starts_with("libnum_complex-")
+                && name.ends_with(".rlib")
+            {
+                num_complex_lib = Some(path);
+                break;
             }
         }
     }
+}
 
-    if let Some(path) = num_complex_lib {
-        rustc.arg("--extern");
-        rustc.arg(format!("num_complex={}", path.to_string_lossy()));
-    }
+if let Some(path) = num_complex_lib {
+    rustc.arg("--extern");
+    rustc.arg(format!(
+        "num_complex={}",
+        path.to_string_lossy()
+    ));
+}
 
-    // Output executable
-    rustc.arg("-o").arg(&output_name);
+
+// Output executable
+rustc.arg("-o").arg(&output_name);
     let status = rustc.status();
 
     match status {
@@ -224,33 +245,33 @@ fn run_rust_file() {
     }
 
     println!("Executing {}", filename);
-    println!();
+println!();
 
-    let execution = if cfg!(windows) {
-        Command::new("cmd")
-            .args(["/C"])
-            .arg(&output_name)
-            .current_dir(project_root)
-            .status()
-    } else {
-        Command::new(&output_name)
-            .current_dir(project_root)
-            .status()
-    };
+let execution = if cfg!(windows) {
+    Command::new("cmd")
+        .args(["/C"])
+        .arg(&output_name)
+        .current_dir(project_root)
+        .status()
+} else {
+    Command::new(&output_name)
+        .current_dir(project_root)
+        .status()
+};
 
-    match execution {
-        Ok(status) => {
-            println!();
+match execution {
+    Ok(status) => {
+        println!();
 
-            if status.success() {
-                println!("Rust implementation completed successfully.");
-            } else {
-                println!("Rust implementation exited with an error.");
-            }
-        }
-
-        Err(e) => {
-            println!("Could not execute compiled program: {}", e);
+        if status.success() {
+            println!("Rust implementation completed successfully.");
+        } else {
+            println!("Rust implementation exited with an error.");
         }
     }
+
+    Err(e) => {
+        println!("Could not execute compiled program: {}", e);
+    }
+}
 }
