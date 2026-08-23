@@ -1,302 +1,287 @@
-use crate::execution::execution::execute;
-use crate::state_vector::statevector::*;
-use crate::ir::hir::*;
-use crate::pass_manager::passmanager::passmanager;
 use crate::backend::backend::Backend;
-use std::io;
-use num_complex::Complex;
+use crate::backends::ascii::emit_ascii;
 use crate::density_matrix::density_matrix::*;
-use crate::measurement::measurement_sv::measure_all_sv;
-use crate::measurement::measurement_dm::measure_all_dm;
+use crate::execution::execution::execute;
+use crate::frontend::lower::lower_hir_to_ir;
+use crate::frontend::opt::optimize_ir;
+use crate::ir::hir::*;
+use crate::measurement::measurement_sv::*;
+use crate::pass_manager::passmanager::passmanager;
+use crate::representation::index_to_bin;
+use crate::state_vector::statevector::*;
+use num_complex::Complex;
+use std::io::{self, Write};
 
 pub fn read_u32(prompt: &str) -> usize {
+    print!("{}", prompt);
+    io::stdout().flush().unwrap();
     let mut input = String::new();
-
-    println!("{}", prompt);
-
-    io::stdin()
-        .read_line(&mut input)
-        .expect("Failed to read input");
-
+    io::stdin().read_line(&mut input).expect("Failed to read input");
     input.trim().parse().expect("Invalid number")
 }
 
 pub fn read_f64(prompt: &str) -> f64 {
+    print!("{}", prompt);
+    io::stdout().flush().unwrap();
     let mut input = String::new();
-
-    println!("{}", prompt);
-
-    io::stdin()
-        .read_line(&mut input)
-        .expect("Failed to read input");
-
+    io::stdin().read_line(&mut input).expect("Failed to read input");
     input.trim().parse().expect("Invalid number")
 }
-pub fn index_to_bin(index: usize, num_qubits: usize) -> String {
-    format!("{:0width$b}", index, width = num_qubits)
-}
+
 pub fn circuit_builder() {
+    println!("=== Interactive Quantum Circuit Builder ===");
+    println!();
+
+    print!("Enter number of qubits: ");
+    io::stdout().flush().unwrap();
     let mut input = String::new();
-    println!("Enter number of qubits:");
     io::stdin().read_line(&mut input).expect("Failed to read");
-     let n: usize = input.trim().parse().unwrap_or(0);
+    let n: usize = input.trim().parse().unwrap_or(2);
     input.clear();
 
-    println!("Enter the number of basis states:");
-   
+    println!("\nInitial state preparation:");
+    println!("1) Start in ground state |0...0>");
+    println!("2) Initialize arbitrary superposition of basis states");
+    print!("Enter choice (default 1): ");
+    io::stdout().flush().unwrap();
     io::stdin().read_line(&mut input).unwrap();
-    let k: usize = input.trim().parse().unwrap_or(0);
+    let init_choice: usize = input.trim().parse().unwrap_or(1);
     input.clear();
-    let mut states = Vec::new();
 
-    for i in 0..k {
+    let statevector = if init_choice == 2 {
+        print!("Enter number of basis states: ");
+        io::stdout().flush().unwrap();
+        io::stdin().read_line(&mut input).unwrap();
+        let k: usize = input.trim().parse().unwrap_or(0);
         input.clear();
-        println!("Enter basis state {}:", (i+1));
-        io::stdin().read_line(&mut input).unwrap();
-        let bin = input.trim();
-        let idx = StateVector::bin_to_int(bin);
-        states.push(idx);
-    }
+        let mut states = Vec::new();
+
+        for i in 0..k {
+            print!("Enter basis state {} (binary, e.g. 01): ", i + 1);
+            io::stdout().flush().unwrap();
+            input.clear();
+            io::stdin().read_line(&mut input).unwrap();
+            let bin = input.trim();
+            let idx = StateVector::bin_to_int(bin);
+            states.push(idx);
+        }
+        StateVector::from_basis_states(n, states)
+    } else {
+        StateVector::new_zero(n)
+    };
+
+    println!("\nSelect Simulation Engine:");
+    println!("1) Statevector Simulation & Measurement Sampling");
+    println!("2) Density Matrix Simulation & Partial Trace");
+    print!("Enter choice (default 1): ");
+    io::stdout().flush().unwrap();
     input.clear();
-        println!("Enter the choice:(1,2)");
-        println!("1) Measure the state_vector");
-        println!("2) Density matrix implementation");
-        io::stdin().read_line(&mut input).unwrap();
-        let option:usize=input.trim().parse().unwrap(); 
-     let  statevector=StateVector::from_basis_states(n, states);
+    io::stdin().read_line(&mut input).unwrap();
+    let sim_option: usize = input.trim().parse().unwrap_or(1);
 
     let mut circuit: Vec<HirOp> = Vec::new();
+    println!("\nAdd gates to the circuit (available: H, X, Y, Z, S, T, CX, CCX, CZ, SWAP, CSWAP, RX, RY, RZ).");
+    println!("Enter 'D' or 'DONE' to finish adding gates.\n");
+
     loop {
-    let mut input = String::new();
-
-println!("Enter gate (or B to quit):");
-io::stdin().read_line(&mut input).unwrap();
-
-let input = input.trim();
-
-if input.eq_ignore_ascii_case("B") {
-    break;
-}
-
-let gate = match GateKind::from_token(input) {
-    Some(g) => g,
-    None => {
-        println!("Unknown gate");
-        continue;
-    }
-};
-        match gate {
-    GateKind::H | GateKind::X | GateKind::Y | GateKind::Z | GateKind::S| GateKind::T => {
-        let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
-
-        let op = HirCircuit::hir_rep(
-            gate,
-            target,
-            vec![],
-            vec![],
-        );
-
-        circuit.push(op);
-    }
-
-    GateKind::CX | GateKind::CZ => {
-        let target = vec![read_u32("Enter target qubit:")];
-        let control = vec![read_u32("Enter control qubit:")];
-
-        let op = HirCircuit::hir_rep(
-            gate,
-            target,
-            control,
-            vec![],
-        );
-
-        circuit.push(op);
-    }
-
-    GateKind::RX | GateKind::RY | GateKind::RZ => {
-        let target = vec![read_u32("Enter target qubit:")];
-        let theta = read_f64("Enter theta (radians):");
-
-        let op = HirCircuit::hir_rep(
-            gate,
-            target,
-            vec![],
-            vec![theta],
-        );
-
-        circuit.push(op);
-    }
-    GateKind::CSWAP=>{
-        let mut target = vec![read_u32("Enter target qubit1:")];
-        target.push(read_u32("Enter target qubit2:"));
-        let control = vec![read_u32("Enter control qubit:")];
-
-        let op = HirCircuit::hir_rep(
-            gate,
-            target,
-            control,
-            vec![],
-        );
-
-        circuit.push(op);
-    }
-    GateKind::SWAP=>{
-        let mut target = vec![read_u32("Enter target qubit1:")];
-        target.push(read_u32("Enter target qubit2:"));
-
-        let op = HirCircuit::hir_rep(
-            gate,
-            target,
-            vec![],
-            vec![],
-        );
-
-        circuit.push(op);
-    }
-    GateKind::I=>{}
-}
-        
-    }
-   
-  println!("\nHIR Circuit:");
-
-for (i, op) in circuit.iter().enumerate() {
-    println!("{}: {:?}", i, op);
-}
-       circuit= passmanager(circuit,n);
-      let size = 1 << n;
-
-        let mut backend = Backend {
-            state: statevector,
-            scratch: vec![Complex::new(0.0,0.0); size],
-             classical: vec![],
-        };
-    execute(circuit, &mut backend);
-       println!("\nFinal state:");
-   for (i, amp) in backend.get_state().amplitude.iter().enumerate() {
-    println!("|{:0width$b}> : {:.6}", i, amp, width=n);
-    }
-    
-        if option==1 {measure_all_sv(backend.get_state());}
-        if option==2 {
-            let sv=backend.get_state();
-            let dm=DensityMatrix::pure_state(&sv);
-            
-            let mut circuit: Vec<HirOp> = Vec::new();
-           loop {
-                let mut input = String::new();
-
-            println!("Enter the operation (or B to quit):");
+        input.clear();
+        print!("Enter gate (or D to finish): ");
+        io::stdout().flush().unwrap();
         io::stdin().read_line(&mut input).unwrap();
 
-        let input = input.trim();
-
-        if input.eq_ignore_ascii_case("B") {
+        let input_str = input.trim();
+        if input_str.eq_ignore_ascii_case("D")
+            || input_str.eq_ignore_ascii_case("DONE")
+            || input_str.eq_ignore_ascii_case("B")
+            || input_str.eq_ignore_ascii_case("QUIT")
+        {
             break;
         }
 
-        let gate = match GateKind::from_token(input) {
+        let gate = match GateKind::from_token(input_str) {
             Some(g) => g,
             None => {
-                println!("Unknown gate");
+                println!("Unknown gate: '{}'. Please try again.", input_str);
                 continue;
             }
         };
-                match gate {
-            GateKind::H | GateKind::X | GateKind::Y | GateKind::Z | GateKind::S| GateKind::T => {
-                let target:Vec<usize> = vec![read_u32("Enter target qubit:")];
 
-                let op = HirCircuit::hir_rep(
-                    gate,
-                    target,
-                    vec![],
-                    vec![],
-                );
-
-                circuit.push(op);
+        match gate {
+            GateKind::H
+            | GateKind::X
+            | GateKind::Y
+            | GateKind::Z
+            | GateKind::S
+            | GateKind::T => {
+                let target = vec![read_u32("Enter target qubit: ")];
+                if target[0] >= n {
+                    println!("Error: Target qubit {} exceeds num_qubits {}", target[0], n);
+                    continue;
+                }
+                circuit.push(HirCircuit::hir_rep(gate, target, vec![], vec![]));
             }
+             GateKind::CZ => {
+                let control = vec![read_u32("Enter control qubit: ")];
+                let target = vec![read_u32("Enter target qubit: ")];
+                if control[0] >= n || target[0] >= n || control[0] == target[0] {
+                    println!("Error: Invalid control/target indices.");
+                    continue;
+                }
+                circuit.push(HirCircuit::hir_rep(gate, target, control, vec![]));
+            }
+            GateKind::CX => {
+               // let n = circuit.num_qubits as usize;
 
-            GateKind::CX | GateKind::CZ => {
-                let target = vec![read_u32("Enter target qubit:")];
-                let control = vec![read_u32("Enter control qubit:")];
+                let num_controls = read_u32("Enter number of control qubits: ");
 
-                let op = HirCircuit::hir_rep(
+                let mut control: Vec<usize> = Vec::new();
+
+                for i in 0..num_controls {
+                    let q = read_u32(&format!("Enter control qubit {}: ", i + 1));
+                    control.push(q as usize);
+                }
+
+                let target = vec![read_u32("Enter target qubit: ") as usize];
+
+                // Validate target
+                if target[0] >= n {
+                    println!("Error: Invalid target qubit index.");
+                    continue;
+                }
+
+                // Validate controls
+                if control.iter().any(|&q| q >= n) {
+                    println!("Error: Invalid control qubit index.");
+                    continue;
+                }
+
+                // Target cannot also be a control
+                if control.contains(&target[0]) {
+                    println!("Error: Target qubit cannot also be a control qubit.");
+                    continue;
+                }
+
+                // Controls must be unique
+                let mut unique_controls = control.clone();
+                unique_controls.sort_unstable();
+                unique_controls.dedup();
+
+                if unique_controls.len() != control.len() {
+                    println!("Error: Control qubits must be unique.");
+                    continue;
+                }
+
+                circuit.push(HirCircuit::hir_rep(
                     gate,
                     target,
                     control,
                     vec![],
-                );
-
-                circuit.push(op);
+                ));
             }
-
+            GateKind::SWAP => {
+                let t0 = read_u32("Enter target qubit 1: ");
+                let t1 = read_u32("Enter target qubit 2: ");
+                if t0 >= n || t1 >= n || t0 == t1 {
+                    println!("Error: Invalid SWAP qubit indices.");
+                    continue;
+                }
+                circuit.push(HirCircuit::hir_rep(gate, vec![t0, t1], vec![], vec![]));
+            }
+            GateKind::CSWAP => {
+                let control = vec![read_u32("Enter control qubit: ")];
+                let t0 = read_u32("Enter target qubit 1: ");
+                let t1 = read_u32("Enter target qubit 2: ");
+                if control[0] >= n || t0 >= n || t1 >= n || control[0] == t0 || control[0] == t1 || t0 == t1 {
+                    println!("Error: Invalid CSWAP control/target indices.");
+                    continue;
+                }
+                circuit.push(HirCircuit::hir_rep(gate, vec![t0, t1], control, vec![]));
+            }
             GateKind::RX | GateKind::RY | GateKind::RZ => {
-                let target = vec![read_u32("Enter target qubit:")];
-                let theta = read_f64("Enter theta (radians):");
-
-                let op = HirCircuit::hir_rep(
-                    gate,
-                    target,
-                    vec![],
-                    vec![theta],
-                );
-
-                circuit.push(op);
+                let target = vec![read_u32("Enter target qubit: ")];
+                if target[0] >= n {
+                    println!("Error: Target qubit {} exceeds num_qubits {}", target[0], n);
+                    continue;
+                }
+                let theta = read_f64("Enter angle theta (radians): ");
+                circuit.push(HirCircuit::hir_rep(gate, target, vec![], vec![theta]));
             }
-            GateKind::CSWAP=>{
-                let mut target = vec![read_u32("Enter target qubit1:")];
-                target.push(read_u32("Enter target qubit2:"));
-                let control = vec![read_u32("Enter control qubit:")];
-
-                let op = HirCircuit::hir_rep(
-                    gate,
-                    target,
-                    control,
-                    vec![],
-                );
-
-                circuit.push(op);
-            }
-            GateKind::SWAP=>{
-                let mut target = vec![read_u32("Enter target qubit1:")];
-                target.push(read_u32("Enter target qubit2:"));
-
-                let op = HirCircuit::hir_rep(
-                    gate,
-                    target,
-                    vec![],
-                    vec![],
-                );
-
-                circuit.push(op);
-            }
-            GateKind::I=>{}
+            GateKind::I => {}
         }
-                
     }
-             let size = dm.data.len();
-                let mut backend = Backend {state: dm,  scratch: vec![Complex::new(0.0,0.0); size], classical: vec![],};
-                circuit= passmanager(circuit,n);
-               
 
-                execute(circuit, &mut backend);
+    let hir_circuit = HirCircuit {
+        num_qubits: n as u32,
+        num_cbits: 0,
+        ops: circuit.clone(),
+    };
+    let ir = lower_hir_to_ir(hir_circuit);
 
-               
-            
-            println!("Enter the qubit to be traced out (-1 to skip):");
-            input.clear();
-            io::stdin().read_line(&mut input).unwrap();
+    println!("\n--- Circuit ASCII Visualization ---");
+    print!("{}", emit_ascii(&ir));
 
-            let x: isize = input.trim().parse().unwrap();
+    println!("\nApplying optimization passes...");
+    let opt_ir = optimize_ir(ir);
+    println!("Optimized circuit size: {} operations.", opt_ir.ops.len());
 
-            if x != -1 {
-                let new_dm = DensityMatrix::partial_trace(backend.get_state(), x as usize, n);
-                DensityMatrix::print_dm(&new_dm);
-                measure_all_dm(&new_dm)
-            } else {
-                DensityMatrix::print_dm(backend.get_state());
-                measure_all_dm(backend.get_state())
+    let size = 1 << n;
+    if sim_option == 1 {
+        let mut backend = Backend {
+            state: statevector,
+            scratch: vec![Complex::new(0.0, 0.0); size],
+            classical:vec![]
+        };
+        let optimized_ops = passmanager(circuit, n);
+        execute(optimized_ops, &mut backend);
+
+        println!("\n=== Final State Amplitudes ===");
+        for (i, amp) in backend.get_state().amplitude.iter().enumerate() {
+            let prob = amp.norm_sqr();
+            if prob > 1e-6 {
+                let sign = if amp.im >= 0.0 { "+" } else { "-" };
+                println!(
+                    "|{}> : {:.6} {} {:.6}i  (Prob: {:.2}%)",
+                    index_to_bin(i, n),
+                    amp.re,
+                    sign,
+                    amp.im.abs(),
+                    prob * 100.0
+                );
             }
         }
 
+        print!("\nRun measurement sampling? (Y/N, default Y): ");
+        io::stdout().flush().unwrap();
+        input.clear();
+        io::stdin().read_line(&mut input).unwrap();
+        if !input.trim().eq_ignore_ascii_case("N") {
+            measure_all_sv(backend.get_state());
+        }
+    } else {
+        let dm = DensityMatrix::pure_state(&statevector);
+        let dmsize = dm.data.len();
+        let mut backend = Backend {
+            state: dm,
+            scratch: vec![Complex::new(0.0, 0.0); dmsize],
+            classical: vec![]
+        };
+        let optimized_ops = passmanager(circuit, n);
+        execute(optimized_ops, &mut backend);
+
+        println!("\n=== Density Matrix Results ===");
+        print!("Enter qubit to trace out (-1 to view full density matrix): ");
+        io::stdout().flush().unwrap();
+        input.clear();
+        io::stdin().read_line(&mut input).unwrap();
+        let trace_q: isize = input.trim().parse().unwrap_or(-1);
+
+        if trace_q >= 0 && (trace_q as usize) < n {
+            let reduced = DensityMatrix::partial_trace(backend.get_state(), trace_q as usize, n);
+            println!("\nReduced Density Matrix (qubit q{} traced out):", trace_q);
+            DensityMatrix::print_dm(&reduced);
+        } else {
+            println!("\nFull Density Matrix:");
+            DensityMatrix::print_dm(backend.get_state());
+        }
+    }
 }

@@ -1,11 +1,11 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+use serde::Serialize;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash,Serialize)]
 pub enum GateKind {
     H, X, Y, Z,
     CSWAP,
     CX,CZ,
     RX, RY, RZ,
     S,T,SWAP,
-     // internal identity
    I //Identity
 }
 
@@ -16,7 +16,7 @@ pub struct HirCircuit {
     pub ops: Vec<HirOp>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum HirOp {
     Gate(HirGate),
     Measure(HirMeasure),
