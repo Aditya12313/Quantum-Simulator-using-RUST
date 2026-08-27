@@ -1193,3 +1193,313 @@ The resulting simulator provides a foundation for further work in:
 - GPU acceleration
 - Tensor-network methods
 - Quantum simulation research
+
+
+
+
+
+
+# How to Use the Simulator
+
+Welcome to the **Quantum Circuit Simulator** guide! Whether you are a beginner taking your first steps in quantum computing or an experienced researcher testing quantum algorithms, this section provides a complete, step-by-step walkthrough for building, simulating, optimizing, and exporting quantum circuits in Rust.
+
+The simulator API is designed around a **fluent, method-chaining builder pattern**, allowing you to build intuition through experimental observation.
+
+---
+
+## 1. Quickstart & Basic Circuit Initialization
+
+All quantum circuits start with `QuantumCircuit::new(num_qubits)`. When created, the circuit automatically initializes the quantum system in the ground basis state $|00\dots0\rangle$.
+
+```rust
+use quantum_sim::QuantumCircuit;
+
+fn main() {
+    // Initialize a 2-qubit quantum circuit in the |00> ground state
+    let mut qc: QuantumCircuit = QuantumCircuit::new(2);
+
+    // Apply gates fluently
+    qc.h(0)
+      .cx(0, 1);
+
+    // Render ASCII diagram
+    qc.draw();
+}
+```
+
+### Classical Bits Initialization
+If your circuit requires classical registers for measurement outcomes:
+
+```rust
+// Create a circuit with 2 qubits and 2 classical bits
+let mut qc = QuantumCircuit::with_cbits(2, 2);
+```
+
+---
+
+## 2. Applying Quantum Gates
+
+The simulator supports a full suite of single-qubit, parameterized rotation, and multi-qubit controlled gates.
+
+### Single-Qubit Gates
+
+| Gate | Function | Description | Example |
+|---|---|---|---|
+| **Hadamard** | `.h(target)` | Creates equal superposition ($\|0\rangle \to \frac{\|0\rangle + \|1\rangle}{\sqrt{2}}$) | `qc.h(0);` |
+| **Pauli-X** | `.x(target)` | Quantum NOT / Bit-flip ($\|0\rangle \leftrightarrow \|1\rangle$) | `qc.x(0);` |
+| **Pauli-Y** | `.y(target)` | Bit and phase flip ($\|0\rangle \to i\|1\rangle, \|1\rangle \to -i\|0\rangle$) | `qc.y(0);` |
+| **Pauli-Z** | `.z(target)` | Phase flip ($\|1\rangle \to -\|1\rangle$) | `qc.z(0);` |
+| **S Phase** | `.s(target)` | $\pi/2$ phase shift ($\|1\rangle \to i\|1\rangle$) | `qc.s(0);` |
+| **S Dagger** | `.sdg(target)` | $-\pi/2$ phase shift ($\|1\rangle \to -i\|1\rangle$) | `qc.sdg(0);` |
+| **T Phase** | `.t(target)` | $\pi/4$ phase shift ($\|1\rangle \to e^{i\pi/4}\|1\rangle$) | `qc.t(0);` |
+| **T Dagger** | `.tdg(target)` | $-\pi/4$ phase shift ($\|1\rangle \to e^{-i\pi/4}\|1\rangle$) | `qc.tdg(0);` |
+| **Identity** | `.i(target)` | No-op / Idle gate | `qc.i(0);` |
+
+### Parameterized Rotation Gates
+
+Continuous rotations around Bloch sphere axes using an angle $\theta$ (in radians):
+
+```rust
+use std::f64::consts::PI;
+
+qc.rx(0, PI / 2.0); // Rx rotation by pi/2
+qc.ry(0, PI / 4.0); // Ry rotation by pi/4
+qc.rz(0, PI);       // Rz rotation by pi
+```
+
+### Multi-Qubit & Controlled Gates
+
+| Gate | Function | Description | Example |
+|---|---|---|---|
+| **CNOT / CX** | `.cx(control, target)` or `.cnot(control, target)` | Flips target qubit if control is $\|1\rangle$ | `qc.cx(0, 1);` |
+| **Controlled-Z** | `.cz(control, target)` | Applies Z flip if both qubits are $\|1\rangle$ | `qc.cz(0, 1);` |
+| **SWAP** | `.swap(qubit1, qubit2)` | Swaps quantum states of two qubits | `qc.swap(0, 1);` |
+| **CSWAP (Fredkin)** | `.cswap(control, target1, target2)` or `.fredkin(...)` | Swaps two targets if control is $\|1\rangle$ | `qc.cswap(0, 1, 2);` |
+| **Toffoli** | `.toffoli(control1, control2, target)` | Flips target if both controls are $\|1\rangle$ | `qc.toffoli(0, 1, 2);` |
+
+---
+
+## 3. Simulation Engines
+
+The simulator provides two complementary simulation backends depending on whether you need pure state vector tracking or mixed-state density matrix analysis.
+
+### Engine 1: Pure StateVector Simulation (`simulate`)
+
+Use `.simulate(shots)` to evolve the dense statevector $|\psi\rangle$.
+
+- **`shots = 0`**: Computes exact complex amplitudes and analytical state probabilities $P_i = |\alpha_i|^2$ without random sampling.
+- **`shots > 0`**: Performs probabilistic measurement collapse over $N$ repeated physical trials according to the Born Rule.
+
+```rust
+let mut qc = QuantumCircuit::new(2);
+qc.h(0).cx(0, 1); // Bell state (|00> + |11>) / sqrt(2)
+
+// Run 1024 measurement shots
+let result = qc.simulate(1024);
+
+// Print state amplitudes, probabilities, and measurement counts
+println!("{}", result.to_display_string());
+```
+
+**Output:**
+```text
+=== Quantum Statevector Simulation (2 Qubits) ===
+
+State Amplitudes & Probabilities:
+|00> : 0.707107 + 0.000000i  (Prob: 50.0000%)
+|11> : 0.707107 + 0.000000i  (Prob: 50.0000%)
+
+Measurement Sampling (1024 Shots):
+{
+  "00": 512  (50.00%)
+  "11": 512  (50.00%)
+}
+```
+
+### Engine 2: Density Matrix Simulation & Partial Trace (`simulate_dm`)
+
+Use `.simulate_dm(trace_qubit)` for mixed-state representation ($\rho = |\psi\rangle\langle\psi|$) and subsystem entanglement probing.
+
+- **`trace_qubit = None`**: Returns the full $2^n \times 2^n$ density matrix $\rho$.
+- **`trace_qubit = Some(q)`**: Computes the partial trace $\rho_A = \mathrm{Tr}_B(\rho)$, integrating out qubit $q$ to inspect subsystem decoherence and entanglement entropy.
+
+```rust
+let mut qc = QuantumCircuit::new(2);
+qc.h(0).cx(0, 1); // Entangled Bell state
+
+// Perform partial trace, tracing out qubit 1
+let dm_result = qc.simulate_dm(Some(1));
+
+// Print reduced density matrix
+println!("{}", dm_result.to_display_string());
+```
+
+**Output:**
+```text
+=== Density Matrix Simulation (1 Qubits, 2x2 Matrix) ===
+Partial trace applied to qubit q1.
+
+Density Matrix (Real + Imaginary):
+0.5000+0.0000i  0.0000+0.0000i  
+0.0000+0.0000i  0.5000+0.0000i  
+```
+*(Tracing out one qubit of a Bell pair leaves the remaining qubit in a maximally mixed state $\rho = \frac{1}{2}I$, proving maximal entanglement!)*
+
+---
+
+## 4. Measurement & Sampling
+
+You can explicitly attach measurement operations to map quantum state results into classical bit registers:
+
+```rust
+let mut qc = QuantumCircuit::with_cbits(2, 2);
+qc.h(0)
+  .cx(0, 1);
+
+// Measure qubit 0 into classical bit 0, and qubit 1 into classical bit 1
+qc.measure(0, 0);
+qc.measure(1, 1);
+
+// Or measure all qubits automatically:
+// qc.measure_all();
+```
+
+---
+
+## 5. Circuit Optimization Pass Manager
+
+The simulator includes an automated pass manager that eliminates redundant operations (e.g., self-inverses $H H = I$, $X X = I$, $S S^\dagger = I$, $T T^\dagger = I$) and merges continuous rotation gates ($R_z(\alpha) R_z(\beta) \to R_z(\alpha+\beta)$).
+
+```rust
+let mut qc = QuantumCircuit::new(1);
+qc.h(0).h(0); // Self-cancelling Hadamard pair
+
+// Optimize the circuit
+let opt_qc = qc.optimize();
+
+// Drawn diagram will show an empty circuit (cancelled to Identity!)
+opt_qc.draw();
+```
+
+---
+
+## 6. Exporting & Visualization Formats
+
+The simulator supports multiple export targets for presentation, debugging, and cross-framework hardware execution:
+
+```rust
+let mut qc = QuantumCircuit::new(2);
+qc.h(0).cx(0, 1);
+
+// 1. ASCII Circuit Diagram
+println!("{}", qc.to_ascii());
+// Or print directly:
+qc.draw();
+
+// 2. OpenQASM 2.0 Export
+let qasm2_str = qc.to_qasm2();
+
+// 3. OpenQASM 3.0 Export
+let qasm3_str = qc.to_qasm3();
+
+// 4. JSON Serialization
+let json_str = qc.to_json();
+```
+
+---
+
+## 7. Using in Jupyter Notebooks (Evcxr Kernel)
+
+You can run the simulator interactively in Jupyter notebooks using the Evcxr Rust Kernel.
+
+Place your notebook inside the `exercises/` folder and include the local path dependency:
+
+```rust
+:dep quantum_sim = { path = ".." }
+
+use quantum_sim::QuantumCircuit;
+
+let mut qc = QuantumCircuit::new(2);
+qc.h(0).cx(0, 1);
+qc.draw();
+```
+
+---
+
+## 8. Practical Lab Examples
+
+### Example A: Bell State Preparation & Entanglement (Beginner Lab)
+
+```rust
+use quantum_sim::QuantumCircuit;
+
+fn main() {
+    // Prepare Bell State: (|00> + |11>) / sqrt(2)
+    let mut qc = QuantumCircuit::new(2);
+    qc.h(0)
+      .cx(0, 1);
+
+    qc.draw();
+    
+    let res = qc.simulate(1000);
+    println!("{}", res.to_display_string());
+}
+```
+
+### Example B: Quantum Teleportation (Advanced Lab)
+
+```rust
+use quantum_sim::QuantumCircuit;
+
+fn main() {
+    // Qubit 0: State to teleport (|1>)
+    // Qubit 1: Alice's entangled qubit
+    // Qubit 2: Bob's target qubit
+    let mut qc = QuantumCircuit::new(3);
+
+    // Initialize qubit 0 to |1> using X
+    qc.x(0);
+
+    // Step 1: Create Bell pair between Alice (q1) and Bob (q2)
+    qc.h(1).cx(1, 2);
+
+    // Step 2: Alice applies Bell measurement on (q0, q1)
+    qc.cx(0, 1).h(0);
+
+    // Step 3: Bob applies classical corrections
+    qc.cx(1, 2).cz(0, 2);
+
+    // Verify state: Qubit 2 now holds Alice's initial state (|1>)!
+    let res = qc.simulate(0);
+    println!("{}", res.to_display_string());
+}
+```
+
+### Example C: Grover Search (2-Qubit Oracle Lab)
+
+```rust
+use quantum_sim::QuantumCircuit;
+
+fn main() {
+    // Search for target state |11> using Grover's Algorithm
+    let mut qc = QuantumCircuit::new(2);
+
+    // 1. Equal superposition
+    qc.h(0).h(1);
+
+    // 2. Oracle for |11> (Controlled-Z)
+    qc.cz(0, 1);
+
+    // 3. Diffusion Operator (Amplifier)
+    qc.h(0).h(1)
+      .x(0).x(1)
+      .cz(0, 1)
+      .x(0).x(1)
+      .h(0).h(1);
+
+    // Simulate 1000 shots: State |11> will be measured with ~100% probability!
+    let res = qc.simulate(1000);
+    println!("{}", res.to_display_string());
+}
+```
+
